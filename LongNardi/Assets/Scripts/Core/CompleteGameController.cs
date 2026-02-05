@@ -20,11 +20,17 @@ namespace LongNardi.Core
         private GameState _gameState;
         private MatchState _matchState;
         private readonly CompleteLegalMoveGenerator _moveGenerator;
+        private readonly CustomVariantLegalMoveGenerator _customMoveGenerator;
         private readonly HeadRuleValidator _headValidator;
         private readonly WinDetector _winDetector;
         
         public GameState GameState => _gameState;
         public MatchState MatchState => _matchState;
+        
+        /// <summary>
+        /// Enable custom variant: Skip intermediate points when moving total of dice
+        /// </summary>
+        public bool UseCustomVariant { get; set; } = false;
         
         // Events
         public event System.Action OnTurnStarted;
@@ -35,8 +41,17 @@ namespace LongNardi.Core
         public CompleteGameController()
         {
             _moveGenerator = new CompleteLegalMoveGenerator();
+            _customMoveGenerator = new CustomVariantLegalMoveGenerator();
             _headValidator = new HeadRuleValidator();
             _winDetector = new WinDetector();
+        }
+        
+        /// <summary>
+        /// Constructor with custom variant option
+        /// </summary>
+        public CompleteGameController(bool useCustomVariant) : this()
+        {
+            UseCustomVariant = useCustomVariant;
         }
         
         /// <summary>
@@ -93,7 +108,18 @@ namespace LongNardi.Core
             // CRITICAL: Check forced moves immediately after roll
             var availableMoves = _moveGenerator.GetValidMoveSequences(_gameState);
             
-            if (availableMoves.Count == 0)
+            // CUSTOM VARIANT: Also check custom moves if enabled
+            List<CustomMove> customMoves = null;
+            if (UseCustomVariant)
+            {
+                customMoves = _customMoveGenerator.GetLegalMoves(_gameState);
+                if (customMoves.Any(m => m.IsTotalMove))
+                {
+                    OnForcedMove?.Invoke("Custom variant active: You can move total of dice, skipping intermediate points!");
+                }
+            }
+            
+            if (availableMoves.Count == 0 && (customMoves == null || customMoves.Count == 0))
             {
                 // No legal moves - auto skip turn
                 OnForcedMove?.Invoke("No legal moves available - skipping turn");
