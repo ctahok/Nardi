@@ -394,6 +394,13 @@
             updateMatchDisplay();
         }
 
+        function toggleCustomVariant() {
+            gameState.customVariant = document.getElementById('customVariantToggle').checked;
+            showStatus(gameState.customVariant ?
+                '🎲 Custom Variant ON: You can move total of dice, skipping intermediate points!' :
+                '🎲 Standard rules: Must check all intermediate landing points', true);
+        }
+
         function renderBoard() {
             document.querySelectorAll('.point').forEach(point => {
                 const num = parseInt(point.dataset.point);
