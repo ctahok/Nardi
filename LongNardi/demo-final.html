@@ -535,7 +535,8 @@
             
             if (to > 24) return false;
             const opponent = color === 'white' ? 'black' : 'white';
-            if (gameState.board[to][opponent] >= 2) return false;
+            // CORRECTED: Any opponent checker (1+) blocks the point
+            if (gameState.board[to][opponent] >= 1) return false;
             
             return true;
         }

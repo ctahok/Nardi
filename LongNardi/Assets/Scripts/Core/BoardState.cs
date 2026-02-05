@@ -26,7 +26,11 @@ namespace LongNardi.Core
         }
 
         public bool IsEmpty => Count == 0;
-        public bool IsBlocked(PlayerColor byPlayer) => Occupant.HasValue && Occupant.Value != byPlayer && Count >= 2;
+        /// <summary>
+        /// Check if point is blocked for a player
+        /// CORRECTED: Any opponent checker (1+) blocks the point (not 2+)
+        /// </summary>
+        public bool IsBlocked(PlayerColor byPlayer) => Occupant.HasValue && Occupant.Value != byPlayer && Count >= 1;
 
         public Point Clone()
         {

@@ -625,9 +625,9 @@
                 if (![6, 4, 3].includes(gameState.dice[0])) return false;
             }
             
-            // Check if destination blocked (2+ opponent)
+            // CORRECTED: Any opponent checker (1+) blocks the point
             const opponent = color === 'white' ? 'black' : 'white';
-            if (board[to][opponent] >= 2) return false;
+            if (board[to][opponent] >= 1) return false;
             
             return true;
         }
