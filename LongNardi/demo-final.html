@@ -330,6 +330,16 @@
             <button class="btn" onclick="resetMatch()">🔄 New Match</button>
         </div>
 
+        <div class="variant-toggle" style="text-align: center; margin: 10px 0; padding: 10px; background: rgba(255,255,255,0.1); border-radius: 8px;">
+            <label style="cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px;">
+                <input type="checkbox" id="customVariantToggle" onchange="toggleCustomVariant()" style="width: 20px; height: 20px; cursor: pointer;">
+                <span><strong>🏠 Custom Variant:</strong> Skip intermediate points when moving total of dice</span>
+            </label>
+            <div style="font-size: 0.85em; opacity: 0.8; margin-top: 5px;">
+                Example: Roll 3:5 = can move 8 directly (skips checking points 3 and 5)
+            </div>
+        </div>
+
         <div class="info">
             <div class="info-box">
                 <h3>⚪ White</h3>
