@@ -509,7 +509,7 @@
             const moves = [];
             const dieValue = gameState.dice[dieIndex];
             const color = gameState.currentPlayer;
-            
+
             for (let from = 1; from <= 24; from++) {
                 if (gameState.board[from][color] > 0) {
                     const to = calculateDestination(from, dieValue, color);
@@ -519,6 +519,68 @@
                 }
             }
             return moves;
+        }
+
+        function getTotalMoves() {
+            // CUSTOM VARIANT: Allow moving total of both dice, skipping intermediate points
+            if (!gameState.customVariant) return [];
+            if (gameState.diceUsed[0] || gameState.diceUsed[1]) return []; // Only when both dice available
+
+            const moves = [];
+            const totalDistance = gameState.dice[0] + gameState.dice[1];
+            const color = gameState.currentPlayer;
+
+            for (let from = 1; from <= 24; from++) {
+                if (gameState.board[from][color] > 0) {
+                    const to = calculateDestination(from, totalDistance, color);
+                    if (isValidTotalMove(from, to, totalDistance)) {
+                        moves.push({ from, to, dieIndex: -1, dieValue: totalDistance, isTotal: true });
+                    }
+                }
+            }
+            return moves;
+        }
+
+        function isValidTotalMove(from, to, totalDistance) {
+            const color = gameState.currentPlayer;
+            if (gameState.board[from][color] <= 0) return false;
+
+            // Head rule - counts as one head move
+            const isHead = (color === 'white' && from === 24) || (color === 'black' && from === 12);
+            if (isHead && gameState.headMoved) {
+                if (!gameState.isFirstTurn) return false;
+                if (gameState.dice[0] !== gameState.dice[1]) return false;
+                if (![6, 4, 3].includes(gameState.dice[0])) return false;
+            }
+
+            // CUSTOM: Only check destination, NOT intermediate points
+            if (to <= 0) {
+                // Bear off check
+                if (!canBearOffWithTotal(from, totalDistance, color)) return false;
+                return true;
+            }
+
+            if (to > 24) return false;
+            const opponent = color === 'white' ? 'black' : 'white';
+            if (gameState.board[to][opponent] >= 1) return false;
+
+            return true;
+        }
+
+        function canBearOffWithTotal(from, totalDistance, color) {
+            // Must be in home quadrant
+            const isHome = color === 'white' ? from <= 6 : (from >= 13 && from <= 18);
+            if (!isHome) return false;
+
+            // All checkers must be home
+            for (let i = 1; i <= 24; i++) {
+                const isInHome = color === 'white' ? i <= 6 : (i >= 13 && i <= 18);
+                if (!isInHome && gameState.board[i][color] > 0) return false;
+            }
+
+            // Can bear off if within range
+            const distanceToBearOff = color === 'white' ? from : (from - 12);
+            return distanceToBearOff <= totalDistance;
         }
 
         function isValidMove(from, to, dieValue) {
@@ -601,12 +663,13 @@
 
         function showValidMoves(from, color) {
             document.querySelectorAll('.point').forEach(p => p.onclick = null);
-            
+
+            // Show regular single-die moves
             [0, 1].forEach(dieIdx => {
                 if (gameState.diceUsed[dieIdx]) return;
                 const dieValue = gameState.dice[dieIdx];
                 const to = calculateDestination(from, dieValue, color);
-                
+
                 if (isValidMove(from, to, dieValue)) {
                     const destEl = to <= 0 ? null : document.querySelector(`.point[data-point="${to}"]`);
                     if (to <= 0 || destEl) {
@@ -620,24 +683,51 @@
                     }
                 }
             });
+
+            // CUSTOM VARIANT: Show total move option
+            if (gameState.customVariant && !gameState.diceUsed[0] && !gameState.diceUsed[1]) {
+                const totalDistance = gameState.dice[0] + gameState.dice[1];
+                const to = calculateDestination(from, totalDistance, color);
+
+                if (isValidTotalMove(from, to, totalDistance)) {
+                    const destEl = to <= 0 ? null : document.querySelector(`.point[data-point="${to}"]`);
+                    if (to <= 0 || destEl) {
+                        if (destEl) {
+                            destEl.classList.add('valid-move');
+                            destEl.style.border = '3px solid #FFD700'; // Gold border for total move
+                            destEl.onclick = () => makeMove(from, to, -1); // -1 indicates total move
+                            showStatus(`💫 CUSTOM VARIANT: Can move ${totalDistance} total (skipping intermediates)!`, true);
+                        }
+                    }
+                }
+            }
         }
 
         function makeMove(from, to, dieIdx) {
             const color = gameState.currentPlayer;
             if (gameState.board[from][color] <= 0) return;
-            
+
             // Execute move
             gameState.board[from][color]--;
-            
+
             if (to === 0) {
                 if (color === 'white') gameState.whiteBearOff++;
                 else gameState.blackBearOff++;
             } else {
                 gameState.board[to][color]++;
             }
-            
-            gameState.diceUsed[dieIdx] = true;
-            document.getElementById(`die${dieIdx + 1}`).classList.add('used');
+
+            // Handle total move (custom variant) vs single die
+            if (dieIdx === -1) {
+                // CUSTOM VARIANT: Total move - mark both dice as used
+                gameState.diceUsed[0] = true;
+                gameState.diceUsed[1] = true;
+                document.getElementById('die1').classList.add('used');
+                document.getElementById('die2').classList.add('used');
+            } else {
+                gameState.diceUsed[dieIdx] = true;
+                document.getElementById(`die${dieIdx + 1}`).classList.add('used');
+            }
             
             const isHead = (color === 'white' && from === 24) || (color === 'black' && from === 12);
             if (isHead) gameState.headMoved = true;
