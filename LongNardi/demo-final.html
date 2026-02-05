@@ -494,7 +494,7 @@
             
             for (let from = 1; from <= 24; from++) {
                 if (gameState.board[from][color] > 0) {
-                    const to = from - dieValue;
+                    const to = calculateDestination(from, dieValue, color);
                     if (isValidMove(from, to, dieValue)) {
                         moves.push({ from, to, dieIndex, dieValue });
                     }
@@ -541,13 +541,26 @@
             return true;
         }
 
+        function calculateDestination(fromPoint, dieValue, color) {
+            // White: 24→23→...→1 (bear off)
+            // Black: 12→11→...→1→24→23→...→13 (bear off)
+            let dest = fromPoint - dieValue;
+            if (color === 'black' && dest < 1) {
+                // Black wraps around: 1→24, 0→23, -1→22, etc.
+                dest = 24 + dest;
+            }
+            return dest;
+        }
+
         function selectChecker(point, color) {
             if (gameState.gameOver || gameState.currentPlayer !== color || !gameState.diceRolled) return;
             if (gameState.diceUsed[0] && gameState.diceUsed[1]) return;
             
             // Check if can play this checker
-            const canPlay = (!gameState.diceUsed[0] && isValidMove(point, point - gameState.dice[0], gameState.dice[0])) ||
-                           (!gameState.diceUsed[1] && isValidMove(point, point - gameState.dice[1], gameState.dice[1]));
+            const to1 = calculateDestination(point, gameState.dice[0], color);
+            const to2 = calculateDestination(point, gameState.dice[1], color);
+            const canPlay = (!gameState.diceUsed[0] && isValidMove(point, to1, gameState.dice[0])) ||
+                           (!gameState.diceUsed[1] && isValidMove(point, to2, gameState.dice[1]));
             
             if (!canPlay) {
                 showStatus('Cannot move this checker with available dice', true);
@@ -574,7 +587,7 @@
             [0, 1].forEach(dieIdx => {
                 if (gameState.diceUsed[dieIdx]) return;
                 const dieValue = gameState.dice[dieIdx];
-                const to = from - dieValue;
+                const to = calculateDestination(from, dieValue, color);
                 
                 if (isValidMove(from, to, dieValue)) {
                     const destEl = to <= 0 ? null : document.querySelector(`.point[data-point="${to}"]`);
@@ -776,9 +789,9 @@
                     if (gameState.board[from].black > 0) {
                         [0, 1].forEach(dieIdx => {
                             if (gameState.diceUsed[dieIdx]) return;
-                            const to = from - gameState.dice[dieIdx];
-                            if (isValidMove(from, to <= 0 ? 0 : to, gameState.dice[dieIdx])) {
-                                moves.push({ from, to: to <= 0 ? 0 : to, dieIdx });
+                            const to = calculateDestination(from, gameState.dice[dieIdx], 'black');
+                            if (isValidMove(from, to, gameState.dice[dieIdx])) {
+                                moves.push({ from, to, dieIdx });
                             }
                         });
                     }
@@ -800,9 +813,9 @@
                                     if (gameState.board[from].black > 0) {
                                         [0, 1].forEach(dieIdx => {
                                             if (gameState.diceUsed[dieIdx]) return;
-                                            const to = from - gameState.dice[dieIdx];
-                                            if (isValidMove(from, to <= 0 ? 0 : to, gameState.dice[dieIdx])) {
-                                                moves2.push({ from, to: to <= 0 ? 0 : to, dieIdx });
+                                            const to = calculateDestination(from, gameState.dice[dieIdx], 'black');
+                                            if (isValidMove(from, to, gameState.dice[dieIdx])) {
+                                                moves2.push({ from, to, dieIdx });
                                             }
                                         });
                                     }
