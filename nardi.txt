@@ -1,0 +1,34 @@
+Act as a Senior Game Developer and Software Architect. I want to build a high-fidelity mobile game for the Azerbaijani market called "Long Nardi" (also known as Long Narde or Nardy). This variant is distinct from Western "Short" Backgammon because players move in the same counter-clockwise direction, there is an absolute prohibition on "hitting" (all checkers are safe on any point), and specific rules like the "Head" rule (only one checker moved from the starting point per turn) must be strictly followed.
+
+OBJECTIVE: Design a comprehensive development blueprint and initial code structure for this game. The solution must include:
+
+Platforms: Cross-platform support for iOS and Android.
+
+Gameplay Modes: Online multiplayer via internet matchmaking (incorporating an ELO rating system) and an offline "Solo Mode" against an AI or local 2nd player on the same device.
+
+Visuals: Integration of hyper-realistic 3D throwing dice using a physics engine (simulating tumble, bounce, and vibration) and Azerbaijani-themed aesthetics (specifically traditional carpet patterns from regions like Guba or Karabakh and wood-carved boards featuring Old Baku/Maiden Tower motifs).
+
+Audio: Rich, immersive sound effects for dice rolls and checker movement.
+
+Features: Real-time score tracking, win-type detection (e.g., "Mars" for double points), and a "History" log of moves.
+
+STYLE: Technical Architect. Focus on modularity, scalability, and performance optimization (battery efficiency).
+
+TONE: Expert, professional, and precise.
+
+AUDIENCE: A full-stack mobile game development team.
+
+RESPONSE: Provide a structured technical plan including:
+
+Recommended Tech Stack (e.g., Unity with Photon for multiplayer, or Flutter with a 3D engine).
+
+Data Models for game states, boards, and ELO calculations.
+
+A pseudo-code implementation of the "Long Narde" movement logic and the "Head" rule.
+
+A UI/UX wireframe description that balances traditional Azerbaijani art with modern mobile navigation.
+
+Instruction
+Make the preservation of data a priority. Do not omit any standard columns or rows from the required scoring or ELO spreadsheets. Ensure the architecture allows for adding new board decorations or rule variations without deleting existing data structures.
+
+I have optimized the prompt using the CO-STAR framework to ensure the AI understands the cultural nuances of Long Nardi, such as the "Head" rule and the prohibition on "hitting". I also integrated the specific technical requirements for 3D physics-based dice and localized Azerbaijani aesthetics found in the research. Let me know if you would like to adjust the technical stack or add more features!
