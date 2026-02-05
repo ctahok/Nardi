@@ -72,18 +72,13 @@ namespace LongNardi.Rules
             }
             else
             {
-                // Black moves counter-clockwise with wrap
+                // Black moves counter-clockwise toward point 1, then wraps to 24
+                // Path: 12 → 11 → ... → 1 → 24 → 23 → ... → 13 → bear off
                 int dest = from - dieValue;
                 if (dest < 1)
                 {
-                    // Wrap around: 1 → 24, 0 → 23, etc.
-                    dest = 24 + dest;
-                }
-                // Check if in bear off zone
-                if (dest >= 13 && dest <= 18 && from >= 13 && from <= 18)
-                {
-                    // Already in home, moving within home
-                    return dest;
+                    // Wrap around: 1 → 24, 0 → 23, -1 → 22, etc.
+                    dest = 24 + dest;  // dest is negative or zero, so this subtracts
                 }
                 return dest;
             }
