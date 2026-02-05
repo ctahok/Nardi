@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Long Nardi - Azerbaijani Backgammon</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #8B2635 0%, #1F4788 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #fff;
+            padding: 20px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            max-width: 900px;
+            width: 95%;
+        }
+
+        h1 {
+            font-family: 'Playfair Display', Georgia, serif;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .subtitle {
+            text-align: center;
+            opacity: 0.9;
+            margin-bottom: 20px;
+            font-size: 1.1em;
+        }
+
+        .status {
+            text-align: center;
+            font-size: 1.2em;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+
+        .dice-area {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            margin: 15px 0;
+        }
+
+        .die {
+            width: 60px;
+            height: 60px;
+            background: #fff;
+            border-radius: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2em;
+            color: #000;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            font-weight: bold;
+        }
+
+        .die.used {
+            opacity: 0.3;
+        }
+
+        .board {
+            background: linear-gradient(135deg, #8B4513 0%, #654321 100%);
+            border-radius: 15px;
+            padding: 15px;
+            margin: 15px 0;
+            box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .points-container {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 3px;
+            margin-bottom: 15px;
+        }
+
+        .point {
+            height: 120px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .point.top {
+            justify-content: flex-start;
+        }
+
+        .point-triangle {
+            width: 0;
+            height: 0;
+            border-left: 25px solid transparent;
+            border-right: 25px solid transparent;
+            position: absolute;
+            bottom: 0;
+        }
+
+        .point:nth-child(odd) .point-triangle {
+            border-bottom: 100px solid #D4AF37;
+        }
+
+        .point:nth-child(even) .point-triangle {
+            border-bottom: 100px solid #8B2635;
+        }
+
+        .point.top:nth-child(odd) .point-triangle {
+            border-bottom: none;
+            border-top: 100px solid #D4AF37;
+            bottom: auto;
+            top: 0;
+        }
+
+        .point.top:nth-child(even) .point-triangle {
+            border-bottom: none;
+            border-top: 100px solid #8B2635;
+            bottom: auto;
+            top: 0;
+        }
+
+        .point-number {
+            position: absolute;
+            bottom: -20px;
+            font-size: 0.7em;
+            color: #F5F5DC;
+            font-weight: bold;
+        }
+
+        .point.top .point-number {
+            bottom: auto;
+            top: -20px;
+        }
+
+        .checker-stack {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 10;
+            max-height: 100px;
+            overflow: visible;
+        }
+
+        .checker {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            margin: -2px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+            cursor: pointer;
+            transition: all 0.2s;
+            z-index: 11;
+        }
+
+        .checker.white {
+            background: linear-gradient(135deg, #F5F5DC 0%, #E8E8D0 100%);
+        }
+
+        .checker.black {
+            background: linear-gradient(135deg, #2C2416 0%, #1A1410 100%);
+        }
+
+        .checker:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 8px rgba(255, 215, 0, 0.6);
+        }
+
+        .checker.selected {
+            border-color: #D4AF37;
+            box-shadow: 0 0 15px #D4AF37;
+            transform: scale(1.15);
+        }
+
+        .count-badge {
+            background: rgba(0, 0, 0, 0.7);
+            color: #D4AF37;
+            font-size: 0.9em;
+            font-weight: bold;
+            padding: 2px 6px;
+            border-radius: 10px;
+            margin-top: 2px;
+            z-index: 12;
+        }
+
+        .point.valid-move::after {
+            content: '●';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 3em;
+            color: #4CAF50;
+            text-shadow: 0 0 20px #4CAF50;
+            z-index: 5;
+            opacity: 0.8;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #D4AF37 0%, #B8941E 100%);
+            color: #000;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+        }
+
+        .btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .info-box {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 0.9em;
+        }
+
+        .info-box h3 {
+            margin-bottom: 10px;
+            color: #D4AF37;
+            font-size: 1.1em;
+        }
+
+        .bear-off {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            font-size: 1.2em;
+        }
+
+        .bear-off-count {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #D4AF37;
+        }
+
+        .rules-toggle {
+            margin-top: 20px;
+        }
+
+        .rules-content {
+            display: none;
+            margin-top: 10px;
+            line-height: 1.6;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .rules-content.show {
+            display: block;
+        }
+
+        .error-message {
+            color: #ff6b6b;
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+
+        @media (max-width: 600px) {
+            h1 { font-size: 1.8em; }
+            .point { height: 80px; }
+            .checker { width: 20px; height: 20px; }
+            .point-triangle { border-left-width: 15px; border-right-width: 15px; }
+            .point:nth-child(odd) .point-triangle { border-bottom-width: 60px; }
+            .point:nth-child(even) .point-triangle { border-bottom-width: 60px; }
+            .point.top:nth-child(odd) .point-triangle { border-top-width: 60px; }
+            .point.top:nth-child(even) .point-triangle { border-top-width: 60px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎲 Long Nardi 🎲</h1>
+        <div class="subtitle">Azerbaijani Backgammon - Fixed Demo</div>
+
+        <div class="status" id="status">
+            White's Turn - Click Roll Dice to Begin
+        </div>
+
+        <div class="dice-area">
+            <div class="die" id="die1">?</div>
+            <div class="die" id="die2">?</div>
+        </div>
+
+        <div class="board">
+            <!-- Top row (points 13-24) -->
+            <div class="points-container">
+                <div class="point top" data-point="13"><div class="point-triangle"></div><div class="point-number">13</div></div>
+                <div class="point top" data-point="14"><div class="point-triangle"></div><div class="point-number">14</div></div>
+                <div class="point top" data-point="15"><div class="point-triangle"></div><div class="point-number">15</div></div>
+                <div class="point top" data-point="16"><div class="point-triangle"></div><div class="point-number">16</div></div>
+                <div class="point top" data-point="17"><div class="point-triangle"></div><div class="point-number">17</div></div>
+                <div class="point top" data-point="18"><div class="point-triangle"></div><div class="point-number">18</div></div>
+                <div class="point top" data-point="19"><div class="point-triangle"></div><div class="point-number">19</div></div>
+                <div class="point top" data-point="20"><div class="point-triangle"></div><div class="point-number">20</div></div>
+                <div class="point top" data-point="21"><div class="point-triangle"></div><div class="point-number">21</div></div>
+                <div class="point top" data-point="22"><div class="point-triangle"></div><div class="point-number">22</div></div>
+                <div class="point top" data-point="23"><div class="point-triangle"></div><div class="point-number">23</div></div>
+                <div class="point top" data-point="24"><div class="point-triangle"></div><div class="point-number">24</div></div>
+            </div>
+
+            <!-- Bottom row (points 12-1) -->
+            <div class="points-container">
+                <div class="point" data-point="12"><div class="point-triangle"></div><div class="point-number">12</div></div>
+                <div class="point" data-point="11"><div class="point-triangle"></div><div class="point-number">11</div></div>
+                <div class="point" data-point="10"><div class="point-triangle"></div><div class="point-number">10</div></div>
+                <div class="point" data-point="9"><div class="point-triangle"></div><div class="point-number">9</div></div>
+                <div class="point" data-point="8"><div class="point-triangle"></div><div class="point-number">8</div></div>
+                <div class="point" data-point="7"><div class="point-triangle"></div><div class="point-number">7</div></div>
+                <div class="point" data-point="6"><div class="point-triangle"></div><div class="point-number">6</div></div>
+                <div class="point" data-point="5"><div class="point-triangle"></div><div class="point-number">5</div></div>
+                <div class="point" data-point="4"><div class="point-triangle"></div><div class="point-number">4</div></div>
+                <div class="point" data-point="3"><div class="point-triangle"></div><div class="point-number">3</div></div>
+                <div class="point" data-point="2"><div class="point-triangle"></div><div class="point-number">2</div></div>
+                <div class="point" data-point="1"><div class="point-triangle"></div><div class="point-number">1</div></div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn" id="rollBtn" onclick="rollDice()">🎲 Roll Dice</button>
+            <button class="btn" id="endTurnBtn" onclick="endTurn()" disabled>✓ End Turn</button>
+            <button class="btn" onclick="resetGame()">🔄 New Game</button>
+        </div>
+
+        <div class="info">
+            <div class="info-box">
+                <h3>⚪ White (You)</h3>
+                <div class="bear-off">
+                    <span>Off:</span>
+                    <span class="bear-off-count" id="white-bear-off">0</span>
+                    <span>/ 15</span>
+                </div>
+                <div style="margin-top: 8px; font-size: 0.8em;">Head: Point 24</div>
+            </div>
+            <div class="info-box">
+                <h3>⚫ Black (AI)</h3>
+                <div class="bear-off">
+                    <span>Off:</span>
+                    <span class="bear-off-count" id="black-bear-off">0</span>
+                    <span>/ 15</span>
+                </div>
+                <div style="margin-top: 8px; font-size: 0.8em;">Head: Point 12</div>
+            </div>
+        </div>
+
+        <div class="rules-toggle">
+            <button class="btn" onclick="toggleRules()" style="width: 100%;">📖 Rules</button>
+            <div class="rules-content" id="rules">
+                <h3>Long Nardi Rules:</h3>
+                <ul style="margin-left: 20px; margin-top: 10px;">
+                    <li><strong>Setup:</strong> White on 24, Black on 12 (15 checkers each)</li>
+                    <li><strong>Movement:</strong> Both players move counter-clockwise toward point 1</li>
+                    <li><strong>Head Rule:</strong> Only 1 checker from start per turn (exception: 6-6/4-4/3-3 on first turn)</li>
+                    <li><strong>No Hitting:</strong> Checkers coexist peacefully</li>
+                    <li><strong>Blocking:</strong> 2+ checkers block a point</li>
+                    <li><strong>Win:</strong> Bear off all 15 checkers</li>
+                </ul>
+                <p style="margin-top: 10px;"><strong>How to Play:</strong> Roll dice → Select checker → Click destination → Use both dice → End turn</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // FIXED Game state
+        const gameState = {
+            board: Array(25).fill(null).map(() => ({ white: 0, black: 0 })),
+            currentPlayer: 'white',
+            dice: [0, 0],
+            diceUsed: [false, false],
+            diceRolledThisTurn: false,  // NEW: Track if dice rolled
+            selectedChecker: null,
+            whiteBearOff: 0,
+            blackBearOff: 0,
+            headMovedThisTurn: false,
+            isFirstTurn: true,
+            gameOver: false
+        };
+
+        // Initialize board
+        function initBoard() {
+            // FIXED: Set 15 checkers on correct starting points
+            gameState.board[24] = { white: 15, black: 0 };
+            gameState.board[12] = { white: 0, black: 15 };
+            renderBoard();
+        }
+
+        // Render board - FIXED to show all checkers
+        function renderBoard() {
+            document.querySelectorAll('.point').forEach(point => {
+                const pointNum = parseInt(point.dataset.point);
+                const checkers = gameState.board[pointNum];
+                
+                // Clear existing
+                point.innerHTML = '<div class="point-triangle"></div><div class="point-number">' + pointNum + '</div>';
+                
+                // Create stack container
+                const stackDiv = document.createElement('div');
+                stackDiv.className = 'checker-stack';
+                
+                // Add white checkers with offset stacking
+                const whiteCount = Math.min(checkers.white, 10); // Show up to 10
+                for (let i = 0; i < whiteCount; i++) {
+                    const checker = document.createElement('div');
+                    checker.className = 'checker white';
+                    checker.style.zIndex = 10 + i;
+                    checker.onclick = (e) => {
+                        e.stopPropagation();
+                        selectChecker(pointNum, 'white');
+                    };
+                    stackDiv.appendChild(checker);
+                }
+                
+                // Add black checkers
+                const blackCount = Math.min(checkers.black, 10);
+                for (let i = 0; i < blackCount; i++) {
+                    const checker = document.createElement('div');
+                    checker.className = 'checker black';
+                    checker.style.zIndex = 10 + i;
+                    checker.onclick = (e) => {
+                        e.stopPropagation();
+                        selectChecker(pointNum, 'black');
+                    };
+                    stackDiv.appendChild(checker);
+                }
+                
+                // Add count badge if > 10 checkers
+                if (checkers.white > 10 || checkers.black > 10) {
+                    const badge = document.createElement('div');
+                    badge.className = 'count-badge';
+                    const total = checkers.white + checkers.black;
+                    badge.textContent = total;
+                    stackDiv.appendChild(badge);
+                }
+                
+                point.appendChild(stackDiv);
+            });
+            
+            // Update bear-off counts
+            document.getElementById('white-bear-off').textContent = gameState.whiteBearOff;
+            document.getElementById('black-bear-off').textContent = gameState.blackBearOff;
+        }
+
+        // FIXED: Roll dice with guard against multiple rolls
+        function rollDice() {
+            if (gameState.gameOver) {
+                updateStatus('Game over! Click New Game to play again.');
+                return;
+            }
+            
+            if (gameState.currentPlayer !== 'white') {
+                updateStatus('Not your turn!');
+                return;
+            }
+            
+            // FIXED: Prevent rolling twice without playing
+            if (gameState.diceRolledThisTurn && !gameState.diceUsed[0] && !gameState.diceUsed[1]) {
+                updateStatus('You already rolled! Make a move or click End Turn to skip.');
+                return;
+            }
+            
+            if (gameState.diceRolledThisTurn && gameState.diceUsed[0] && gameState.diceUsed[1]) {
+                updateStatus('Both dice used. Click End Turn.');
+                return;
+            }
+            
+            gameState.dice = [
+                Math.floor(Math.random() * 6) + 1,
+                Math.floor(Math.random() * 6) + 1
+            ];
+            gameState.diceUsed = [false, false];
+            gameState.diceRolledThisTurn = true;  // Mark that dice were rolled
+            gameState.headMovedThisTurn = false;
+            
+            document.getElementById('die1').textContent = gameState.dice[0];
+            document.getElementById('die2').textContent = gameState.dice[1];
+            document.getElementById('die1').classList.remove('used');
+            document.getElementById('die2').classList.remove('used');
+            document.getElementById('endTurnBtn').disabled = false;
+            
+            updateStatus(`Rolled ${gameState.dice[0]} and ${gameState.dice[1]} - Select a checker to move`);
+        }
+
+        // Select checker
+        function selectChecker(point, color) {
+            if (gameState.gameOver) return;
+            if (gameState.currentPlayer !== color) return;
+            if (!gameState.diceRolledThisTurn) {
+                updateStatus('Roll dice first!');
+                return;
+            }
+            if (gameState.diceUsed[0] && gameState.diceUsed[1]) {
+                updateStatus('Both dice used - End your turn');
+                return;
+            }
+            
+            // Clear previous
+            document.querySelectorAll('.checker').forEach(c => c.classList.remove('selected'));
+            document.querySelectorAll('.point').forEach(p => p.classList.remove('valid-move'));
+            
+            gameState.selectedChecker = point;
+            
+            // Highlight
+            const pointEl = document.querySelector(`.point[data-point="${point}"]`);
+            if (pointEl) {
+                const checker = pointEl.querySelector(`.checker.${color}`);
+                if (checker) checker.classList.add('selected');
+            }
+            
+            showValidMoves(point, color);
+        }
+
+        // Show valid moves
+        function showValidMoves(fromPoint, color) {
+            // Clear old handlers
+            document.querySelectorAll('.point').forEach(p => {
+                p.onclick = null;
+            });
+            
+            // Try die 1
+            if (!gameState.diceUsed[0]) {
+                const to = calculateDestination(fromPoint, gameState.dice[0], color);
+                if (isValidMove(fromPoint, to, color, gameState.dice[0])) {
+                    const pointEl = document.querySelector(`.point[data-point="${to}"]`);
+                    if (pointEl) {
+                        pointEl.classList.add('valid-move');
+                        pointEl.onclick = () => makeMove(fromPoint, to, 0, color);
+                    }
+                }
+            }
+            
+            // Try die 2
+            if (!gameState.diceUsed[1]) {
+                const to = calculateDestination(fromPoint, gameState.dice[1], color);
+                if (isValidMove(fromPoint, to, color, gameState.dice[1])) {
+                    const pointEl = document.querySelector(`.point[data-point="${to}"]`);
+                    if (pointEl) {
+                        pointEl.classList.add('valid-move');
+                        pointEl.onclick = () => makeMove(fromPoint, to, 1, color);
+                    }
+                }
+            }
+        }
+
+        // Calculate destination - counter-clockwise for both
+        function calculateDestination(fromPoint, dieValue, color) {
+            let destination = fromPoint - dieValue;
+            if (destination <= 0) return 0; // Bear off
+            return destination;
+        }
+
+        // Validate move
+        function isValidMove(from, to, color, dieValue) {
+            if (to < 0) return false;
+            if (to === 0) return canBearOff(from, dieValue, color);
+            if (to > 24) return false;
+            
+            const board = gameState.board;
+            
+            // Must have checker at source
+            if (board[from][color] <= 0) return false;
+            
+            // Head rule check
+            const isHead = (color === 'white' && from === 24) || (color === 'black' && from === 12);
+            if (isHead && gameState.headMovedThisTurn) {
+                if (!gameState.isFirstTurn) return false;
+                if (gameState.dice[0] !== gameState.dice[1]) return false;
+                if (![6, 4, 3].includes(gameState.dice[0])) return false;
+            }
+            
+            // Check if destination blocked (2+ opponent)
+            const opponent = color === 'white' ? 'black' : 'white';
+            if (board[to][opponent] >= 2) return false;
+            
+            return true;
+        }
+
+        // Check if can bear off
+        function canBearOff(fromPoint, dieValue, color) {
+            // Must be in home quadrant (points 1-6)
+            if (fromPoint > 6) return false;
+            
+            // Check all checkers in home
+            for (let i = 7; i <= 24; i++) {
+                if (gameState.board[i][color] > 0) return false;
+            }
+            
+            // Exact roll
+            if (fromPoint === dieValue) return true;
+            
+            // Higher roll: check no checkers on higher points
+            if (fromPoint < dieValue) {
+                for (let i = fromPoint + 1; i <= 6; i++) {
+                    if (gameState.board[i][color] > 0) return false;
+                }
+                return true;
+            }
+            
+            return false;
+        }
+
+        // FIXED: Make move - properly subtract from source
+        function makeMove(from, to, dieIndex, color) {
+            // CRITICAL FIX: Verify we have a checker to move
+            if (gameState.board[from][color] <= 0) {
+                console.error('No checker to move!');
+                return;
+            }
+            
+            // Subtract from source FIRST
+            gameState.board[from][color]--;
+            
+            // Add to destination or bear off
+            if (to === 0) {
+                if (color === 'white') gameState.whiteBearOff++;
+                else gameState.blackBearOff++;
+            } else {
+                gameState.board[to][color]++;
+            }
+            
+            // Mark die used
+            gameState.diceUsed[dieIndex] = true;
+            document.getElementById(`die${dieIndex + 1}`).classList.add('used');
+            
+            // Check head moved
+            const isHead = (color === 'white' && from === 24) || (color === 'black' && from === 12);
+            if (isHead) gameState.headMovedThisTurn = true;
+            
+            // Clear selection
+            gameState.selectedChecker = null;
+            document.querySelectorAll('.checker').forEach(c => c.classList.remove('selected'));
+            document.querySelectorAll('.point').forEach(p => {
+                p.classList.remove('valid-move');
+                p.onclick = null;
+            });
+            
+            renderBoard();
+            
+            // Check win
+            if (gameState.whiteBearOff >= 15) {
+                gameState.gameOver = true;
+                const winType = gameState.blackBearOff === 0 ? 'Mars (3x)!' : 'Normal';
+                updateStatus(`🎉 White Wins - ${winType} 🎉`);
+                document.getElementById('rollBtn').disabled = true;
+                document.getElementById('endTurnBtn').disabled = true;
+                return;
+            }
+            if (gameState.blackBearOff >= 15) {
+                gameState.gameOver = true;
+                const winType = gameState.whiteBearOff === 0 ? 'Mars (3x)!' : 'Normal';
+                updateStatus(`🎉 Black Wins - ${winType} 🎉`);
+                document.getElementById('rollBtn').disabled = true;
+                document.getElementById('endTurnBtn').disabled = true;
+                return;
+            }
+            
+            // Auto end turn if both dice used
+            if (gameState.diceUsed[0] && gameState.diceUsed[1]) {
+                setTimeout(endTurn, 800);
+            } else {
+                updateStatus('Select next checker or End Turn');
+            }
+        }
+
+        // FIXED: End turn
+        function endTurn() {
+            if (gameState.gameOver) return;
+            
+            gameState.currentPlayer = gameState.currentPlayer === 'white' ? 'black' : 'white';
+            gameState.dice = [0, 0];
+            gameState.diceUsed = [false, false];
+            gameState.diceRolledThisTurn = false;  // Reset for next turn
+            gameState.selectedChecker = null;
+            gameState.isFirstTurn = false;
+            
+            document.getElementById('die1').textContent = '?';
+            document.getElementById('die2').textContent = '?';
+            document.getElementById('die1').classList.remove('used');
+            document.getElementById('die2').classList.remove('used');
+            document.getElementById('endTurnBtn').disabled = true;
+            document.querySelectorAll('.checker').forEach(c => c.classList.remove('selected'));
+            document.querySelectorAll('.point').forEach(p => {
+                p.classList.remove('valid-move');
+                p.onclick = null;
+            });
+            
+            if (gameState.currentPlayer === 'black') {
+                updateStatus('AI thinking...');
+                setTimeout(aiMove, 1000);
+            } else {
+                updateStatus('Your turn - Roll dice');
+            }
+        }
+
+        // Simple AI
+        function aiMove() {
+            if (gameState.gameOver) return;
+            
+            gameState.dice = [
+                Math.floor(Math.random() * 6) + 1,
+                Math.floor(Math.random() * 6) + 1
+            ];
+            gameState.diceUsed = [false, false];
+            gameState.diceRolledThisTurn = true;
+            gameState.headMovedThisTurn = false;
+            
+            document.getElementById('die1').textContent = gameState.dice[0];
+            document.getElementById('die2').textContent = gameState.dice[1];
+            
+            updateStatus(`AI rolled ${gameState.dice[0]} and ${gameState.dice[1]}`);
+            
+            // Simple AI: try to move from head first
+            setTimeout(() => {
+                const moves = findValidMoves('black');
+                if (moves.length > 0) {
+                    // Pick first valid move
+                    const move = moves[0];
+                    makeMove(move.from, move.to, move.dieIndex, 'black');
+                } else {
+                    endTurn();
+                }
+            }, 1500);
+        }
+
+        // Find all valid moves for AI
+        function findValidMoves(color) {
+            const moves = [];
+            const dice = [0, 1].filter(i => !gameState.diceUsed[i]).map(i => ({ value: gameState.dice[i], index: i }));
+            
+            for (let from = 1; from <= 24; from++) {
+                if (gameState.board[from][color] > 0) {
+                    for (const die of dice) {
+                        const to = calculateDestination(from, die.value, color);
+                        if (isValidMove(from, to, color, die.value)) {
+                            moves.push({ from, to, dieIndex: die.index });
+                        }
+                    }
+                }
+            }
+            return moves;
+        }
+
+        // Update status
+        function updateStatus(message) {
+            document.getElementById('status').textContent = message;
+        }
+
+        // Reset game
+        function resetGame() {
+            gameState.board = Array(25).fill(null).map(() => ({ white: 0, black: 0 }));
+            gameState.currentPlayer = 'white';
+            gameState.dice = [0, 0];
+            gameState.diceUsed = [false, false];
+            gameState.diceRolledThisTurn = false;
+            gameState.selectedChecker = null;
+            gameState.whiteBearOff = 0;
+            gameState.blackBearOff = 0;
+            gameState.headMovedThisTurn = false;
+            gameState.isFirstTurn = true;
+            gameState.gameOver = false;
+            
+            document.getElementById('rollBtn').disabled = false;
+            document.getElementById('endTurnBtn').disabled = true;
+            document.getElementById('die1').textContent = '?';
+            document.getElementById('die2').textContent = '?';
+            document.getElementById('die1').classList.remove('used');
+            document.getElementById('die2').classList.remove('used');
+            
+            initBoard();
+            updateStatus("White's Turn - Roll Dice to Begin");
+        }
+
+        // Toggle rules
+        function toggleRules() {
+            document.getElementById('rules').classList.toggle('show');
+        }
+
+        // Initialize
+        initBoard();
+    </script>
+</body>
+</html>
