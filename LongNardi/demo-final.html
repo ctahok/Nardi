@@ -375,9 +375,10 @@
         const gameState = {
             board: Array(25).fill(null).map(() => ({ white: 0, black: 0 })),
             currentPlayer: 'white',
-            dice: [0, 0],
-            diceUsed: [false, false],
+            dice: [0, 0, 0, 0],  // 4 dice for doubles
+            diceUsed: [false, false, false, false],
             diceRolled: false,
+            isDoubles: false,
             selectedChecker: null,
             whiteBearOff: 0,
             blackBearOff: 0,
@@ -464,8 +465,20 @@
                 return;
             }
             
-            gameState.dice = [Math.floor(Math.random() * 6) + 1, Math.floor(Math.random() * 6) + 1];
-            gameState.diceUsed = [false, false];
+            const die1 = Math.floor(Math.random() * 6) + 1;
+            const die2 = Math.floor(Math.random() * 6) + 1;
+            
+            // Handle doubles: 4 moves of the same value
+            if (die1 === die2) {
+                gameState.dice = [die1, die1, die1, die1];
+                gameState.diceUsed = [false, false, false, false];
+                gameState.isDoubles = true;
+            } else {
+                gameState.dice = [die1, die2, 0, 0];
+                gameState.diceUsed = [false, false, true, true];
+                gameState.isDoubles = false;
+            }
+            
             gameState.diceRolled = true;
             gameState.headMoved = false;
             
@@ -477,31 +490,51 @@
             
             // Check for forced moves
             const analysis = analyzeMoves();
+            const doublesText = gameState.isDoubles ? ' DOUBLES! (4 moves)' : '';
             if (analysis.forced) {
-                showStatus(`Rolled ${gameState.dice[0]}:${gameState.dice[1]} - ${analysis.message}`, true);
+                showStatus(`Rolled ${die1}:${die2}${doublesText} - ${analysis.message}`, true);
             } else {
-                showStatus(`Rolled ${gameState.dice[0]}:${gameState.dice[1]} - Select checker`);
+                showStatus(`Rolled ${die1}:${die2}${doublesText} - Select checker`);
             }
         }
 
         function analyzeMoves() {
-            const moves1 = getValidMovesForDie(0);
-            const moves2 = getValidMovesForDie(1);
+            // Check how many dice are available
+            const availableDice = [];
+            for (let i = 0; i < 4; i++) {
+                if (!gameState.diceUsed[i] && gameState.dice[i] > 0) {
+                    availableDice.push(i);
+                }
+            }
             
-            const canPlay1 = moves1.length > 0;
-            const canPlay2 = moves2.length > 0;
+            if (availableDice.length === 0) {
+                return { forced: true, message: 'All dice used - End turn', autoEnd: true };
+            }
             
-            if (!canPlay1 && !canPlay2) {
+            // Check which dice have valid moves
+            const diceWithMoves = [];
+            for (const dieIdx of availableDice) {
+                const moves = getValidMovesForDie(dieIdx);
+                if (moves.length > 0) {
+                    diceWithMoves.push({ index: dieIdx, value: gameState.dice[dieIdx] });
+                }
+            }
+            
+            if (diceWithMoves.length === 0) {
                 return { forced: true, message: 'NO LEGAL MOVES - Ending turn...', autoEnd: true };
             }
-            if (canPlay1 && !canPlay2) {
-                return { forced: true, message: `Must play ${gameState.dice[0]} only`, autoEnd: false };
-            }
-            if (!canPlay1 && canPlay2) {
-                return { forced: true, message: `Must play ${gameState.dice[1]} only`, autoEnd: false };
+            
+            if (diceWithMoves.length === 1) {
+                const die = diceWithMoves[0];
+                return { forced: true, message: `Must play ${die.value} only`, autoEnd: false };
             }
             
-            // Both possible - check if order is forced
+            // Multiple dice available
+            if (gameState.isDoubles) {
+                const movesRemaining = availableDice.length;
+                return { forced: false, message: `DOUBLES: ${movesRemaining} moves of ${gameState.dice[0]} remaining`, autoEnd: false };
+            }
+            
             return { forced: false, message: 'Choose move order', autoEnd: false };
         }
 
@@ -634,13 +667,24 @@
 
         function selectChecker(point, color) {
             if (gameState.gameOver || gameState.currentPlayer !== color || !gameState.diceRolled) return;
-            if (gameState.diceUsed[0] && gameState.diceUsed[1]) return;
             
-            // Check if can play this checker
-            const to1 = calculateDestination(point, gameState.dice[0], color);
-            const to2 = calculateDestination(point, gameState.dice[1], color);
-            const canPlay = (!gameState.diceUsed[0] && isValidMove(point, to1, gameState.dice[0])) ||
-                           (!gameState.diceUsed[1] && isValidMove(point, to2, gameState.dice[1]));
+            // Check if all dice used
+            const allDiceUsed = gameState.diceUsed.every((used, idx) => used || gameState.dice[idx] === 0);
+            if (allDiceUsed) return;
+            
+            // Check if can play this checker with any available die
+            const diceToCheck = gameState.isDoubles ? [0, 1, 2, 3] : [0, 1];
+            let canPlay = false;
+            
+            for (const dieIdx of diceToCheck) {
+                if (!gameState.diceUsed[dieIdx] && gameState.dice[dieIdx] > 0) {
+                    const to = calculateDestination(point, gameState.dice[dieIdx], color);
+                    if (isValidMove(point, to, gameState.dice[dieIdx])) {
+                        canPlay = true;
+                        break;
+                    }
+                }
+            }
             
             if (!canPlay) {
                 showStatus('Cannot move this checker with available dice', true);
@@ -664,10 +708,12 @@
         function showValidMoves(from, color) {
             document.querySelectorAll('.point').forEach(p => p.onclick = null);
 
-            // Show regular single-die moves
-            [0, 1].forEach(dieIdx => {
+            // Show regular single-die moves for all available dice (up to 4 for doubles)
+            const diceToShow = gameState.isDoubles ? [0, 1, 2, 3] : [0, 1];
+            diceToShow.forEach(dieIdx => {
                 if (gameState.diceUsed[dieIdx]) return;
                 const dieValue = gameState.dice[dieIdx];
+                if (dieValue === 0) return;
                 const to = calculateDestination(from, dieValue, color);
 
                 if (isValidMove(from, to, dieValue)) {
@@ -675,6 +721,9 @@
                     if (to <= 0 || destEl) {
                         if (destEl) {
                             destEl.classList.add('valid-move');
+                            // For doubles, show which die number this is
+                            const dieLabel = gameState.isDoubles ? ` (${dieIdx + 1}/4)` : '';
+                            destEl.title = `Die ${dieValue}${dieLabel}`;
                             destEl.onclick = () => makeMove(from, to <= 0 ? 0 : to, dieIdx);
                         } else if (to <= 0) {
                             // Bear off zone
@@ -684,8 +733,8 @@
                 }
             });
 
-            // CUSTOM VARIANT: Show total move option
-            if (gameState.customVariant && !gameState.diceUsed[0] && !gameState.diceUsed[1]) {
+            // CUSTOM VARIANT: Show total move option (only for non-doubles)
+            if (gameState.customVariant && !gameState.isDoubles && !gameState.diceUsed[0] && !gameState.diceUsed[1]) {
                 const totalDistance = gameState.dice[0] + gameState.dice[1];
                 const to = calculateDestination(from, totalDistance, color);
 
@@ -747,8 +796,12 @@
                 const analysis = analyzeMoves();
                 if (analysis.autoEnd) {
                     setTimeout(endTurn, 1000);
-                } else if (gameState.diceUsed[0] && gameState.diceUsed[1]) {
-                    setTimeout(endTurn, 500);
+                } else {
+                    // Check if all dice are used
+                    const allDiceUsed = gameState.diceUsed.every((used, idx) => used || gameState.dice[idx] === 0);
+                    if (allDiceUsed) {
+                        setTimeout(endTurn, 500);
+                    }
                 }
             }
         }
@@ -846,11 +899,12 @@
             if (gameState.gameOver) return;
             
             gameState.currentPlayer = gameState.currentPlayer === 'white' ? 'black' : 'white';
-            gameState.dice = [0, 0];
-            gameState.diceUsed = [false, false];
+            gameState.dice = [0, 0, 0, 0];
+            gameState.diceUsed = [false, false, false, false];
             gameState.diceRolled = false;
             gameState.selectedChecker = null;
             gameState.isFirstTurn = false;
+            gameState.isDoubles = false;
             
             document.getElementById('die1').textContent = '?';
             document.getElementById('die2').textContent = '?';
@@ -874,8 +928,20 @@
         function aiTurn() {
             if (gameState.gameOver) return;
             
-            gameState.dice = [Math.floor(Math.random() * 6) + 1, Math.floor(Math.random() * 6) + 1];
-            gameState.diceUsed = [false, false];
+            const die1 = Math.floor(Math.random() * 6) + 1;
+            const die2 = Math.floor(Math.random() * 6) + 1;
+            
+            // Handle doubles for AI
+            if (die1 === die2) {
+                gameState.dice = [die1, die1, die1, die1];
+                gameState.diceUsed = [false, false, false, false];
+                gameState.isDoubles = true;
+            } else {
+                gameState.dice = [die1, die2, 0, 0];
+                gameState.diceUsed = [false, false, true, true];
+                gameState.isDoubles = false;
+            }
+            
             gameState.diceRolled = true;
             gameState.headMoved = false;
             
@@ -891,54 +957,41 @@
             }
             
             setTimeout(() => {
-                // Simple AI: find and make first valid move
-                const moves = [];
-                for (let from = 1; from <= 24; from++) {
-                    if (gameState.board[from].black > 0) {
-                        [0, 1].forEach(dieIdx => {
-                            if (gameState.diceUsed[dieIdx]) return;
-                            const to = calculateDestination(from, gameState.dice[dieIdx], 'black');
-                            if (isValidMove(from, to, gameState.dice[dieIdx])) {
-                                moves.push({ from, to, dieIdx });
-                            }
-                        });
+                // AI: Make moves for all available dice
+                function makeAIMove() {
+                    const moves = [];
+                    const diceToCheck = gameState.isDoubles ? [0, 1, 2, 3] : [0, 1];
+                    
+                    for (let from = 1; from <= 24; from++) {
+                        if (gameState.board[from].black > 0) {
+                            diceToCheck.forEach(dieIdx => {
+                                if (gameState.diceUsed[dieIdx]) return;
+                                if (gameState.dice[dieIdx] === 0) return;
+                                const to = calculateDestination(from, gameState.dice[dieIdx], 'black');
+                                if (isValidMove(from, to, gameState.dice[dieIdx])) {
+                                    moves.push({ from, to, dieIdx });
+                                }
+                            });
+                        }
+                    }
+                    
+                    if (moves.length > 0) {
+                        const move = moves[0];
+                        makeMove(move.from, move.to, move.dieIdx);
+                        
+                        // Check if more moves available
+                        const allDiceUsed = gameState.diceUsed.every((used, idx) => used || gameState.dice[idx] === 0);
+                        if (!gameState.gameOver && !allDiceUsed) {
+                            setTimeout(makeAIMove, 1500);
+                        } else if (!gameState.gameOver) {
+                            setTimeout(endTurn, 1000);
+                        }
+                    } else {
+                        endTurn();
                     }
                 }
                 
-                if (moves.length > 0) {
-                    const move = moves[0];
-                    makeMove(move.from, move.to, move.dieIdx);
-                    
-                    if (!gameState.gameOver && !(gameState.diceUsed[0] && gameState.diceUsed[1])) {
-                        setTimeout(() => {
-                            const moreMoves = analyzeMoves();
-                            if (moreMoves.autoEnd || moves.length <= 1) {
-                                endTurn();
-                            } else if (!gameState.diceUsed[0] || !gameState.diceUsed[1]) {
-                                // Try second move
-                                const moves2 = [];
-                                for (let from = 1; from <= 24; from++) {
-                                    if (gameState.board[from].black > 0) {
-                                        [0, 1].forEach(dieIdx => {
-                                            if (gameState.diceUsed[dieIdx]) return;
-                                            const to = calculateDestination(from, gameState.dice[dieIdx], 'black');
-                                            if (isValidMove(from, to, gameState.dice[dieIdx])) {
-                                                moves2.push({ from, to, dieIdx });
-                                            }
-                                        });
-                                    }
-                                }
-                                if (moves2.length > 0) {
-                                    setTimeout(() => makeMove(moves2[0].from, moves2[0].to, moves2[0].dieIdx), 1000);
-                                } else {
-                                    endTurn();
-                                }
-                            }
-                        }, 1500);
-                    }
-                } else {
-                    endTurn();
-                }
+                makeAIMove();
             }, 1000);
         }
 
@@ -960,8 +1013,8 @@
             gameState.board[24] = { white: 15, black: 0 };
             gameState.board[12] = { white: 0, black: 15 };
             gameState.currentPlayer = 'white';
-            gameState.dice = [0, 0];
-            gameState.diceUsed = [false, false];
+            gameState.dice = [0, 0, 0, 0];
+            gameState.diceUsed = [false, false, false, false];
             gameState.diceRolled = false;
             gameState.selectedChecker = null;
             gameState.whiteBearOff = 0;
@@ -969,6 +1022,7 @@
             gameState.headMoved = false;
             gameState.isFirstTurn = true;
             gameState.gameOver = false;
+            gameState.isDoubles = false;
             
             document.getElementById('rollBtn').disabled = false;
             document.getElementById('endTurnBtn').disabled = true;
