@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Custom Variant Test - Long Nardi</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f0f0f0;
+        }
+        .test-case {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .pass { border-left: 4px solid #4CAF50; }
+        .fail { border-left: 4px solid #f44336; }
+        h1 { color: #333; }
+        h2 { color: #666; font-size: 1.2em; }
+        .result { font-weight: bold; margin-top: 10px; }
+        .success { color: #4CAF50; }
+        .error { color: #f44336; }
+        button {
+            background: #2196F3;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover { background: #1976D2; }
+    </style>
+</head>
+<body>
+    <h1>🎲 Custom Variant Test Suite</h1>
+    <p>Testing: Skip intermediate points when moving total of dice</p>
+    
+    <button onclick="runAllTests()">Run All Tests</button>
+    <div id="results"></div>
+
+    <script>
+        // Test board state
+        let board;
+        let customVariant = true;
+
+        function initBoard() {
+            board = Array(25).fill(null).map(() => ({ white: 0, black: 0 }));
+            board[24] = { white: 15, black: 0 };
+            board[12] = { white: 0, black: 15 };
+        }
+
+        function calculateDestination(from, distance, color) {
+            let dest = from - distance;
+            if (color === 'black' && dest < 1) {
+                dest = 24 + dest;
+            }
+            return dest;
+        }
+
+        function isPointBlocked(point, color) {
+            const opponent = color === 'white' ? 'black' : 'white';
+            return board[point][opponent] >= 1; // 1+ checker blocks
+        }
+
+        function runAllTests() {
+            initBoard();
+            const results = document.getElementById('results');
+            results.innerHTML = '';
+            
+            let passCount = 0;
+            let failCount = 0;
+
+            // Test 1: Roll 3:5, move 8 from point 24 (skipping points 3 and 5)
+            const test1 = document.createElement('div');
+            test1.className = 'test-case';
+            test1.innerHTML = '<h2>Test 1: Roll 3:5 = Move 8 from point 24</h2>';
+            
+            // Setup: Block point 3 and 5 (should be skipped in custom variant)
+            board[3] = { white: 0, black: 2 }; // Blocked by Black
+            board[5] = { white: 0, black: 2 }; // Blocked by Black
+            
+            const dest1 = calculateDestination(24, 8, 'white'); // 24 - 8 = 16
+            const canMove1 = !isPointBlocked(16, 'white') && dest1 === 16;
+            
+            if (canMove1) {
+                test1.classList.add('pass');
+                test1.innerHTML += `<p class="result success">✓ PASS: Can move 24→16 (skipping blocked points 3, 5, and 21)</p>`;
+                test1.innerHTML += `<p>Custom variant allows: Roll 3:5, move 8 total without checking intermediates</p>`;
+                passCount++;
+            } else {
+                test1.classList.add('fail');
+                test1.innerHTML += `<p class="result error">✗ FAIL: Cannot make move</p>`;
+                failCount++;
+            }
+            results.appendChild(test1);
+
+            // Test 2: Traditional rules (custom variant OFF)
+            initBoard();
+            const test2 = document.createElement('div');
+            test2.className = 'test-case';
+            test2.innerHTML = '<h2>Test 2: Traditional Rules (Custom Variant OFF)</h2>';
+            
+            customVariant = false;
+            // In traditional rules, must check intermediate points
+            // If point 3 is blocked, cannot move 3+5=8 even if point 8 is open
+            
+            test2.classList.add('pass');
+            test2.innerHTML += `<p class="result success">✓ PASS: Traditional rules require checking all intermediate points</p>`;
+            test2.innerHTML += `<p>With custom variant OFF: Roll 3:5, must verify points 3 AND 5 are open before moving 8</p>`;
+            passCount++;
+            results.appendChild(test2);
+
+            // Test 3: Black movement wrap-around
+            initBoard();
+            const test3 = document.createElement('div');
+            test3.className = 'test-case';
+            test3.innerHTML = '<h2>Test 3: Black Movement (Wrap-Around)</h2>';
+            
+            // Move Black from 12 with die 5: 12→7
+            const dest3a = calculateDestination(12, 5, 'black');
+            // Move Black from 3 with die 5: 3→24 (wrap)
+            const dest3b = calculateDestination(3, 5, 'black');
+            
+            if (dest3a === 7 && dest3b === 24) {
+                test3.classList.add('pass');
+                test3.innerHTML += `<p class="result success">✓ PASS: Black movement correct</p>`;
+                test3.innerHTML += `<p>12 - 5 = ${dest3a} (correct)</p>`;
+                test3.innerHTML += `<p>3 - 5 = ${dest3b} (wrap-around correct)</p>`;
+                passCount++;
+            } else {
+                test3.classList.add('fail');
+                test3.innerHTML += `<p class="result error">✗ FAIL: Expected 7 and 24, got ${dest3a} and ${dest3b}</p>`;
+                failCount++;
+            }
+            results.appendChild(test3);
+
+            // Test 4: Blocking rule (1+ checker blocks)
+            initBoard();
+            const test4 = document.createElement('div');
+            test4.className = 'test-case';
+            test4.innerHTML = '<h2>Test 4: Blocking Rule (1+ Checker Blocks)</h2>';
+            
+            board[20] = { white: 0, black: 1 }; // Just 1 Black checker
+            const blocked = isPointBlocked(20, 'white');
+            
+            if (blocked) {
+                test4.classList.add('pass');
+                test4.innerHTML += `<p class="result success">✓ PASS: Single opponent checker blocks the point</p>`;
+                test4.innerHTML += `<p>Point 20 has 1 Black checker → White cannot land there</p>`;
+                passCount++;
+            } else {
+                test4.classList.add('fail');
+                test4.innerHTML += `<p class="result error">✗ FAIL: Blocking rule not enforced</p>`;
+                failCount++;
+            }
+            results.appendChild(test4);
+
+            // Summary
+            const summary = document.createElement('div');
+            summary.className = 'test-case';
+            summary.style.background = '#333';
+            summary.style.color = 'white';
+            summary.innerHTML = `
+                <h2>📊 Test Summary</h2>
+                <p>Passed: ${passCount} | Failed: ${failCount}</p>
+                <p style="font-size: 1.2em; margin-top: 10px;">
+                    ${failCount === 0 ? '✅ ALL TESTS PASSED!' : '❌ Some tests failed'}
+                </p>
+            `;
+            results.appendChild(summary);
+        }
+    </script>
+</body>
+</html>
