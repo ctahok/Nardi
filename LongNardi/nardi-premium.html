@@ -160,6 +160,217 @@
     }
 
     console.log('Premium board initialized successfully');
+
+    // === TASK 2: CHECKERS AND GAME STATE ===
+
+    // Checker Graphics Function
+    function createCheckerSprite(color) {
+      const container = new PIXI.Container();
+      
+      // Shadow (dark ellipse below checker)
+      const shadow = new PIXI.Graphics();
+      shadow.beginFill(0x000000, 0.4);
+      shadow.drawEllipse(0, 4, 18, 6);
+      shadow.endFill();
+      container.addChild(shadow);
+      
+      // Base circle
+      const checker = new PIXI.Graphics();
+      
+      if (color === 'white') {
+        // Pearl gradient (simulated with concentric circles)
+        checker.beginFill(0xffffff);
+        checker.drawCircle(0, 0, 20);
+        checker.endFill();
+        
+        checker.beginFill(0xe8e8d0, 0.5);
+        checker.drawCircle(0, 0, 18);
+        checker.endFill();
+        
+        // Glossy highlight (top-left)
+        checker.beginFill(0xffffff, 0.6);
+        checker.drawCircle(-6, -6, 6);
+        checker.endFill();
+        
+        // Border
+        checker.lineStyle(2, 0x000000, 0.2);
+        checker.drawCircle(0, 0, 20);
+      } else {
+        // Black onyx gradient
+        checker.beginFill(0x3a3a3a);
+        checker.drawCircle(0, 0, 20);
+        checker.endFill();
+        
+        checker.beginFill(0x1a1a1a, 0.5);
+        checker.drawCircle(0, 0, 18);
+        checker.endFill();
+        
+        // Glossy highlight
+        checker.beginFill(0x666666, 0.4);
+        checker.drawCircle(-6, -6, 6);
+        checker.endFill();
+        
+        // Border
+        checker.lineStyle(2, 0xffffff, 0.1);
+        checker.drawCircle(0, 0, 20);
+      }
+      
+      container.addChild(checker);
+      container.interactive = true;
+      container.buttonMode = true;
+      container.checkerColor = color;
+      
+      return container;
+    }
+
+    // Game State Initialization
+    const gameState = {
+      board: Array(25).fill(null).map(() => ({ white: 0, black: 0 })),
+      currentPlayer: 'white',
+      dice: [0, 0, 0, 0],
+      diceUsed: [false, false, false, false],
+      diceRolled: false,
+      isDoubles: false,
+      selectedChecker: null,
+      whiteBearOff: 0,
+      blackBearOff: 0,
+      headMoved: false,
+      isFirstTurn: true,
+      gameOver: false,
+      customVariant: false
+    };
+
+    const matchState = {
+      whiteScore: 0,
+      blackScore: 0,
+      whiteStreak: 0,
+      blackStreak: 0,
+      gameNumber: 1,
+      gameHistory: []
+    };
+
+    // Initial setup: White 15 on point 24, Black 15 on point 12
+    gameState.board[24] = { white: 15, black: 0 };
+    gameState.board[12] = { white: 0, black: 15 };
+
+    // Render Checkers Function
+    const checkersContainer = new PIXI.Container();
+    boardContainer.addChild(checkersContainer);
+
+    function renderAllCheckers() {
+      checkersContainer.removeChildren();
+      
+      for (let pointNum = 1; pointNum <= 24; pointNum++) {
+        const { white, black } = gameState.board[pointNum];
+        const { x, y } = pointCoords[pointNum];
+        
+        // Render white checkers
+        if (white > 0) {
+          const showCount = Math.min(white, 8);
+          for (let i = 0; i < showCount; i++) {
+            const checker = createCheckerSprite('white');
+            checker.x = x;
+            checker.y = y - (i * 4); // Stack with -4px offset
+            checker.pointNum = pointNum;
+            
+            // Click handler
+            checker.on('pointerdown', () => selectChecker(pointNum, 'white'));
+            checker.on('pointerover', () => {
+              if (gameState.currentPlayer === 'white' && gameState.diceRolled) {
+                checker.scale.set(1.1);
+              }
+            });
+            checker.on('pointerout', () => checker.scale.set(1.0));
+            
+            checkersContainer.addChild(checker);
+          }
+          
+          // Count badge for stacks > 8
+          if (white > 8) {
+            const badge = new PIXI.Text(white.toString(), {
+              fontFamily: 'Inter',
+              fontSize: 14,
+              fill: 0xd4af37,
+              fontWeight: 'bold'
+            });
+            badge.anchor.set(0.5);
+            badge.x = x;
+            badge.y = y - (8 * 4) - 15;
+            
+            const badgeBg = new PIXI.Graphics();
+            badgeBg.beginFill(0x000000, 0.7);
+            badgeBg.drawCircle(badge.x, badge.y, 12);
+            badgeBg.endFill();
+            
+            checkersContainer.addChild(badgeBg, badge);
+          }
+        }
+        
+        // Render black checkers (same logic)
+        if (black > 0) {
+          const showCount = Math.min(black, 8);
+          for (let i = 0; i < showCount; i++) {
+            const checker = createCheckerSprite('black');
+            checker.x = x;
+            checker.y = y - (i * 4);
+            checker.pointNum = pointNum;
+            
+            checker.on('pointerdown', () => selectChecker(pointNum, 'black'));
+            checker.on('pointerover', () => {
+              if (gameState.currentPlayer === 'black' && gameState.diceRolled) {
+                checker.scale.set(1.1);
+              }
+            });
+            checker.on('pointerout', () => checker.scale.set(1.0));
+            
+            checkersContainer.addChild(checker);
+          }
+          
+          if (black > 8) {
+            const badge = new PIXI.Text(black.toString(), {
+              fontFamily: 'Inter',
+              fontSize: 14,
+              fill: 0xd4af37,
+              fontWeight: 'bold'
+            });
+            badge.anchor.set(0.5);
+            badge.x = x;
+            badge.y = y - (8 * 4) - 15;
+            
+            const badgeBg = new PIXI.Graphics();
+            badgeBg.beginFill(0x000000, 0.7);
+            badgeBg.drawCircle(badge.x, badge.y, 12);
+            badgeBg.endFill();
+            
+            checkersContainer.addChild(badgeBg, badge);
+          }
+        }
+      }
+    }
+
+    // Bear-Off Areas
+    const whiteBearOffBg = new PIXI.Graphics();
+    whiteBearOffBg.beginFill(0x2d1810, 0.5);
+    whiteBearOffBg.drawRoundedRect(20, 300, 60, 200, 10);
+    whiteBearOffBg.endFill();
+    boardContainer.addChild(whiteBearOffBg);
+
+    const blackBearOffBg = new PIXI.Graphics();
+    blackBearOffBg.beginFill(0x2d1810, 0.5);
+    blackBearOffBg.drawRoundedRect(1200, 300, 60, 200, 10);
+    blackBearOffBg.endFill();
+    boardContainer.addChild(blackBearOffBg);
+
+    // Placeholder selectChecker Function
+    function selectChecker(pointNum, color) {
+      console.log(`Selected ${color} checker on point ${pointNum}`);
+      // Will be enhanced in Task 4
+    }
+
+    // Initial render
+    renderAllCheckers();
+    console.log('Checkers rendered successfully');
+
   </script>
 </body>
 </html>
