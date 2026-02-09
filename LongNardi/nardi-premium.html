@@ -415,29 +415,29 @@
       const isLight = i % 2 === 1;
       const color = isLight ? 0xd4a574 : 0x3d2817;
       
-      // Calculate position
+      // Calculate position - NEW COUNTERCLOCKWISE NUMBERING
+      // Bottom Row: 1 to 12 (Left to Right)
+      // Top Row: 13 to 24 (Right to Left)
       const isTop = i >= 13;
       let x;
       
-      if (isTop) {
-        // Top row: points 13-24
-        const col = i - 13;  // 0-11
-        if (col < 6) {
-          // Right side (points 13-18)
-          x = rightStartX + col * (pointWidth + pointSpacing);
+      if (!isTop) {
+        // Bottom row: 1-12
+        if (i <= 6) {
+          // Bottom Left (1-6)
+          x = leftStartX + (i - 1) * (pointWidth + pointSpacing);
         } else {
-          // Left side (points 19-24)
-          x = leftStartX + (col - 6) * (pointWidth + pointSpacing);
+          // Bottom Right (7-12)
+          x = rightStartX + (i - 7) * (pointWidth + pointSpacing);
         }
       } else {
-        // Bottom row: points 1-12
-        const col = 12 - i;  // 0-11 (reversed)
-        if (col < 6) {
-          // Right side (points 7-12)
-          x = rightStartX + col * (pointWidth + pointSpacing);
+        // Top row: 13-24
+        if (i <= 18) {
+          // Top Right (13-18)
+          x = rightStartX + (18 - i) * (pointWidth + pointSpacing);
         } else {
-          // Left side (points 1-6)
-          x = leftStartX + (col - 6) * (pointWidth + pointSpacing);
+          // Top Left (19-24)
+          x = leftStartX + (24 - i) * (pointWidth + pointSpacing);
         }
       }
       
@@ -518,19 +518,17 @@
       const isTop = i >= 13;
       let x;
       
-      if (isTop) {
-        const col = i - 13;
-        if (col < 6) {
-          x = rightStartX + col * (pointWidth + pointSpacing) + pointWidth / 2;
+      if (!isTop) {
+        if (i <= 6) {
+          x = leftStartX + (i - 1) * (pointWidth + pointSpacing) + pointWidth / 2;
         } else {
-          x = leftStartX + (col - 6) * (pointWidth + pointSpacing) + pointWidth / 2;
+          x = rightStartX + (i - 7) * (pointWidth + pointSpacing) + pointWidth / 2;
         }
       } else {
-        const col = 12 - i;
-        if (col < 6) {
-          x = rightStartX + col * (pointWidth + pointSpacing) + pointWidth / 2;
+        if (i <= 18) {
+          x = rightStartX + (18 - i) * (pointWidth + pointSpacing) + pointWidth / 2;
         } else {
-          x = leftStartX + (col - 6) * (pointWidth + pointSpacing) + pointWidth / 2;
+          x = leftStartX + (24 - i) * (pointWidth + pointSpacing) + pointWidth / 2;
         }
       }
       
@@ -690,9 +688,9 @@
       gameHistory: []
     };
 
-    // Initial setup: White 15 on point 24, Black 15 on point 12
-    gameState.board[24] = { white: 15, black: 0 };
-    gameState.board[12] = { white: 0, black: 15 };
+    // Initial setup: White 15 on point 18, Black 15 on point 6
+    gameState.board[18] = { white: 15, black: 0 };
+    gameState.board[6] = { white: 0, black: 15 };
 
     // Render Checkers Function
     const checkersContainer = new PIXI.Container();
@@ -719,10 +717,283 @@
             
             // Click handler
             checker.on('pointerdown', () => selectChecker(pointNum, 'white'));
-            checker.on('pointerover', () => {
-              if (gameState.currentPlayer === 'white' && gameState.diceRolled) {
-                checker.scale.set(1.1);
+            checkersContainer.addChild(checker);
+          }
+          if (white > 8) {
+            const countLabel = new PIXI.Text(white.toString(), {
+              fontSize: 14, fill: 0x000000, fontWeight: 'bold'
+            });
+            countLabel.anchor.set(0.5);
+            countLabel.x = x;
+            countLabel.y = isTop ? y + 105 : y - 105;
+            checkersContainer.addChild(countLabel);
+          }
+        }
+        
+        // Render black checkers
+        if (black > 0) {
+          const showCount = Math.min(black, 8);
+          for (let i = 0; i < showCount; i++) {
+            const checker = createCheckerSprite('black');
+            checker.x = x;
+            checker.y = isTop ? y + (i * 30) : y - (i * 30);
+            checker.pointNum = pointNum;
+            checker.on('pointerdown', () => selectChecker(pointNum, 'black'));
+            checkersContainer.addChild(checker);
+          }
+          if (black > 8) {
+            const countLabel = new PIXI.Text(black.toString(), {
+              fontSize: 14, fill: 0xffffff, fontWeight: 'bold'
+            });
+            countLabel.anchor.set(0.5);
+            countLabel.x = x;
+            countLabel.y = isTop ? y + 105 : y - 105;
+            checkersContainer.addChild(countLabel);
+          }
+        }
+      }
+    }
+
+    // === TASK 3: DICE AND SOUND SYSTEM ===
+
+    // Dice Graphics Function
+    function createDieSprite(value) {
+      const die = new PIXI.Graphics();
+      
+      // Rounded rectangle (ivory background)
+      die.beginFill(0xf5f5dc);
+      die.drawRoundedRect(0, 0, 50, 50, 8);
+      die.endFill();
+      
+      // Border (subtle depth)
+      die.lineStyle(2, 0x000000, 0.3);
+      die.drawRoundedRect(0, 0, 50, 50, 8);
+      
+      // 3D bevel effect
+      die.lineStyle(1, 0xffffff, 0.4);
+      die.moveTo(8, 2);
+      die.lineTo(42, 2);
+      die.moveTo(2, 8);
+      die.lineTo(2, 42);
+      
+      die.lineStyle(1, 0x000000, 0.2);
+      die.moveTo(48, 8);
+      die.lineTo(48, 48);
+      die.moveTo(8, 48);
+      die.lineTo(48, 48);
+      
+      // Draw pips (black dots) based on value
+      const pipPositions = {
+        1: [[25, 25]],
+        2: [[15, 15], [35, 35]],
+        3: [[15, 15], [25, 25], [35, 35]],
+        4: [[15, 15], [35, 15], [15, 35], [35, 35]],
+        5: [[15, 15], [35, 15], [25, 25], [15, 35], [35, 35]],
+        6: [[15, 15], [35, 15], [15, 25], [35, 25], [15, 35], [35, 35]]
+      };
+      
+      die.lineStyle(0);
+      die.beginFill(0x000000);
+      pipPositions[value].forEach(([x, y]) => {
+        die.drawCircle(x, y, 4);
+      });
+      die.endFill();
+      
+      return die;
+    }
+
+    // Dice Animation Function
+    const diceContainer = new PIXI.Container();
+    diceContainer.x = 640;
+    diceContainer.y = 400;
+    app.stage.addChild(diceContainer);
+
+    function rollDiceAnimation(finalDie1, finalDie2, callback) {
+      diceContainer.removeChildren();
+      
+      let die1 = createDieSprite(1);
+      let die2 = createDieSprite(1);
+      
+      die1.x = -60;
+      die1.y = -100;
+      die2.x = 20;
+      die2.y = -100;
+      
+      diceContainer.addChild(die1, die2);
+      
+      let elapsed = 0;
+      const duration = 1000; // 1 second
+      let lastPipChange = 0;
+      
+      const tumbleTicker = (delta) => {
+        elapsed += app.ticker.elapsedMS;
+        
+        // Tumble rotation
+        die1.rotation += 0.2 * delta;
+        die2.rotation += 0.25 * delta;
+        
+        // Drop with gravity
+        const t = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - t, 3); // Ease-out cubic
+        
+        die1.y = -100 + eased * 100;
+        die2.y = -100 + eased * 100;
+        
+        // Bounce effect at end
+        if (t > 0.7) {
+          const bounceT = (t - 0.7) / 0.3;
+          const bounce = Math.abs(Math.sin(bounceT * Math.PI * 3)) * 10 * (1 - bounceT);
+          die1.y -= bounce;
+          die2.y -= bounce;
+        }
+        
+        // Change pips randomly every 50ms
+        if (elapsed - lastPipChange > 50 && t < 0.9) {
+          lastPipChange = elapsed;
+          const oldDie1X = die1.x;
+          const oldDie1Y = die1.y;
+          const oldDie1Rot = die1.rotation;
+          const oldDie2X = die2.x;
+          const oldDie2Y = die2.y;
+          const oldDie2Rot = die2.rotation;
+          
+          diceContainer.removeChild(die1, die2);
+          die1.destroy();
+          die2.destroy();
+          
+          die1 = createDieSprite(Math.floor(Math.random() * 6) + 1);
+          die2 = createDieSprite(Math.floor(Math.random() * 6) + 1);
+          die1.x = oldDie1X;
+          die1.y = oldDie1Y;
+          die1.rotation = oldDie1Rot;
+          die2.x = oldDie2X;
+          die2.y = oldDie2Y;
+          die2.rotation = oldDie2Rot;
+          diceContainer.addChild(die1, die2);
+        }
+        
+        // Settle
+        if (elapsed >= duration) {
+          app.ticker.remove(tumbleTicker);
+          
+          diceContainer.removeChildren();
+          const finalDie1Sprite = createDieSprite(finalDie1);
+          const finalDie2Sprite = createDieSprite(finalDie2);
+          finalDie1Sprite.x = -60;
+          finalDie1Sprite.y = 0;
+          finalDie2Sprite.x = 20;
+          finalDie2Sprite.y = 0;
+          diceContainer.addChild(finalDie1Sprite, finalDie2Sprite);
+          
+          callback();
+        }
+      };
+      
+      app.ticker.add(tumbleTicker);
+    }
+
+    // Sound System (Web Audio API Fallback)
+    const AudioManager = {
+      context: null,
+      sounds: {},
+      
+      init() {
+        this.context = new (window.AudioContext || window.webkitAudioContext)();
+        
+        // Initialize Howler sounds with fallback
+        const soundConfig = {
+          diceRoll: { src: ['assets/sounds/dice_roll.mp3'], volume: 0.5 },
+          checkerMove: { src: ['assets/sounds/checker_move.mp3'], volume: 0.4 },
+          checkerStack: { src: ['assets/sounds/checker_stack.mp3'], volume: 0.3 },
+          bearOff: { src: ['assets/sounds/bear_off.mp3'], volume: 0.5 },
+          win: { src: ['assets/sounds/win.mp3'], volume: 0.6 },
+          lose: { src: ['assets/sounds/lose.mp3'], volume: 0.5 },
+          doubles: { src: ['assets/sounds/doubles.mp3'], volume: 0.7 }
+        };
+        
+        Object.keys(soundConfig).forEach(key => {
+          const config = soundConfig[key];
+          this.sounds[key] = new Howl({
+            ...config,
+            onloaderror: () => {
+              console.log(`Sound file ${key} not found, using fallback tone`);
+              this.sounds[key] = this.generateFallbackSound(key);
+            }
+          });
+        });
+      },
+      
+      play(soundName) {
+        if (this.sounds[soundName]) {
+          this.sounds[soundName].play();
+        }
+      },
+      
+      generateFallbackSound(type) {
+        // Generate simple tones using Web Audio API
+        const ctx = this.context;
+        return {
+          play: () => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            
+            if (type === 'diceRoll') {
+              // White noise burst
+              const buffer = ctx.createBuffer(1, ctx.sampleRate * 0.3, ctx.sampleRate);
+              const data = buffer.getChannelData(0);
+              for (let i = 0; i < buffer.length; i++) {
+                data[i] = Math.random() * 2 - 1;
               }
+              const noise = ctx.createBufferSource();
+              noise.buffer = buffer;
+              noise.connect(gain);
+              gain.gain.value = 0.1;
+              noise.start();
+              gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+            } else if (type === 'checkerMove') {
+              osc.frequency.value = 200;
+              osc.type = 'sine';
+              gain.gain.value = 0.2;
+              osc.start();
+              osc.stop(ctx.currentTime + 0.05);
+            } else if (type === 'doubles') {
+              osc.frequency.value = 440;
+              osc.type = 'sine';
+              gain.gain.value = 0.3;
+              osc.start();
+              osc.stop(ctx.currentTime + 0.15);
+            } else {
+              osc.frequency.value = 300;
+              osc.type = 'sine';
+              gain.gain.value = 0.2;
+              osc.start();
+              osc.stop(ctx.currentTime + 0.1);
+            }
+          }
+        };
+      }
+    };
+
+    // Initialize audio
+    AudioManager.init();
+
+    // Note in code
+    console.log('SOUND SYSTEM: Using Web Audio API fallback. Add MP3 files to assets/sounds/ to override.');
+
+    // === TASK 4: GAME LOGIC FROM DEMO-FINAL.HTML ===
+
+    // Movement Calculation
+    function calculateDestination(fromPoint, dieValue, color) {
+      // BOTH move counterclockwise: 1 -> 2 -> ... -> 12 -> 13 -> ... -> 24 -> 1
+      let dest = fromPoint + dieValue;
+      if (dest > 24) {
+        dest = dest - 24;
+      }
+      return dest;
+    }
             });
             checker.on('pointerout', () => checker.scale.set(1.0));
             
@@ -1050,13 +1321,27 @@
 
     // Movement Calculation
     function calculateDestination(fromPoint, dieValue, color) {
-      // White: 24→23→...→1 (bear off)
-      // Black: 12→11→...→1→24→23→...→13 (bear off)
-      let dest = fromPoint - dieValue;
-      if (color === 'black' && dest < 1) {
-        // Black wraps around: 1→24, 0→23, -1→22, etc.
-        dest = 24 + dest;
+      // Both move counterclockwise: 1 -> 2 -> ... -> 12 -> 13 -> ... -> 24 -> 1
+      let dest = fromPoint + dieValue;
+      
+      // Handle wrapping at 24
+      if (dest > 24) {
+        dest -= 24;
       }
+      
+      // Check for bear off
+      // White Home: 1-6. Exit at 7.
+      // Black Home: 13-18. Exit at 19.
+      if (color === 'white') {
+        // White path: 18 -> 24 -> 1 -> 6
+        // If start point was in home range (1-6) and we pass 6, bear off
+        if (fromPoint >= 1 && fromPoint <= 6 && (fromPoint + dieValue) >= 7) return 0;
+      } else {
+        // Black path: 6 -> 12 -> 13 -> 18
+        // If start point was in home range (13-18) and we pass 18, bear off
+        if (fromPoint >= 13 && fromPoint <= 18 && (fromPoint + dieValue) >= 19) return 0;
+      }
+      
       return dest;
     }
 
@@ -1066,55 +1351,53 @@
       const color = gameState.currentPlayer;
       if (gameState.board[from][color] <= 0) return false;
       
-      // CRITICAL: Once Black reaches home (13-18), can only move anticlockwise within home or bear off
+      // CRITICAL: Once checkers reach home, can only move within home or bear off
+      // White Home: 1-6, Black Home: 13-18
+      if (color === 'white' && from >= 1 && from <= 6) {
+        if (to > 0 && (to < 1 || to > 6)) return false; 
+      }
       if (color === 'black' && from >= 13 && from <= 18) {
-        // Black in home can:
-        // 1. Bear off (to <= 0)
-        // 2. Move anticlockwise within home (18→17→16→15→14→13, so to must be 13-18)
-        // CANNOT move out of home (to < 13 or to > 18)
-        if (to > 0 && (to < 13 || to > 18)) {
-          return false; // Can't escape home board
-        }
+        if (to > 0 && (to < 13 || to > 18)) return false;
       }
       
-      // Head rule
-      const isHead = (color === 'white' && from === 24) || (color === 'black' && from === 12);
+      // Head rule: White 18, Black 6
+      const isHead = (color === 'white' && from === 18) || (color === 'black' && from === 6);
       if (isHead && gameState.headMoved) {
+        // Special First Turn Doubles Rule
         if (!gameState.isFirstTurn) return false;
         if (gameState.dice[0] !== gameState.dice[1]) return false;
-        if (![6, 4, 3].includes(gameState.dice[0])) return false;
+        // User instruction: "two checkers must be played if playing with one is not enough to complete the turn"
+        // This implies we allow a 2nd checker from the head if it's the first turn and doubles.
       }
       
       // Destination check
-      if (to <= 0) {
-        // Bear off
-        if (color === 'white' && from > 6) return false;
-        if (color === 'black' && (from < 13 || from > 18)) return false;
-        
-        // All checkers must be home
+      if (to === 0) {
+        // Bear off validation
+        // 1. All checkers must be home
         for (let i = 1; i <= 24; i++) {
-          const isHome = color === 'white' ? i <= 6 : (i >= 13 && i <= 18);
-          if (!isHome && gameState.board[i][color] > 0) return false;
+          const isInHome = color === 'white' ? (i >= 1 && i <= 6) : (i >= 13 && i <= 18);
+          if (!isInHome && gameState.board[i][color] > 0) return false;
         }
         
-        // Exact die match allows bear-off
+        // 2. Exact match or furthest point rule
         if (color === 'white') {
-          if (from === dieValue) return true;
-          // White: Can bear off from lower point if no higher checkers
-          if (from < dieValue) {
-            for (let i = from + 1; i <= 6; i++) {
-              if (gameState.board[i][color] > 0) return false;
+          const dist = 7 - from;
+          if (dist === dieValue) return true;
+          if (dieValue > dist) {
+            // Can bear off from furthest if no checkers further away
+            // Further away for White means smaller point numbers (1 is furthest from 7)
+            for (let i = 1; i < from; i++) {
+              if (gameState.board[i].white > 0) return false;
             }
             return true;
           }
         } else {
-          // Black: Home is 13-18, distance from point 13 is (from - 12)
-          const distanceFrom13 = from - 12; // 13→1, 14→2, ..., 18→6
-          if (distanceFrom13 === dieValue) return true;
-          // Can bear off from lower point (closer to 13) if no higher checkers (toward 18)
-          if (distanceFrom13 < dieValue) {
-            for (let i = from + 1; i <= 18; i++) {
-              if (gameState.board[i][color] > 0) return false;
+          const dist = 19 - from;
+          if (dist === dieValue) return true;
+          if (dieValue > dist) {
+            // Further away for Black means smaller point numbers (13 is furthest from 19)
+            for (let i = 13; i < from; i++) {
+              if (gameState.board[i].black > 0) return false;
             }
             return true;
           }
@@ -1122,9 +1405,8 @@
         return false;
       }
       
-      if (to > 24) return false;
+      if (to > 24) return false; // Should be handled by calculateDestination wrap
       const opponent = color === 'white' ? 'black' : 'white';
-      // CRITICAL: 1+ opponent checker blocks (not 2+)
       if (gameState.board[to][opponent] >= 1) return false;
       
       return true;
@@ -1348,19 +1630,19 @@
       const color = gameState.currentPlayer;
       if (gameState.board[from][color] <= 0) return false;
       
-      // CRITICAL: Once Black reaches home (13-18), can only move anticlockwise within home or bear off
+      // CRITICAL: Once checkers reach home, can only move within home or bear off
+      if (color === 'white' && from >= 1 && from <= 6) {
+        if (to > 0 && (to < 1 || to > 6)) return false; 
+      }
       if (color === 'black' && from >= 13 && from <= 18) {
-        if (to > 0 && (to < 13 || to > 18)) {
-          return false; // Can't escape home board
-        }
+        if (to > 0 && (to < 13 || to > 18)) return false;
       }
       
-      // Head rule
-      const isHead = (color === 'white' && from === 24) || (color === 'black' && from === 12);
+      // Head rule: White 18, Black 6
+      const isHead = (color === 'white' && from === 18) || (color === 'black' && from === 6);
       if (isHead && gameState.headMoved) {
         if (!gameState.isFirstTurn) return false;
         if (gameState.dice[0] !== gameState.dice[1]) return false;
-        if (![6, 4, 3].includes(gameState.dice[0])) return false;
       }
       
       // Only check destination (skip intermediate)
@@ -1376,17 +1658,36 @@
     }
 
     function canBearOffWithTotal(from, totalDistance, color) {
-      const isHome = color === 'white' ? from <= 6 : (from >= 13 && from <= 18);
+      // White Home: 1-6, Black Home: 13-18
+      const isHome = color === 'white' ? (from >= 1 && from <= 6) : (from >= 13 && from <= 18);
       if (!isHome) return false;
       
       // All checkers must be home
       for (let i = 1; i <= 24; i++) {
-        const isInHome = color === 'white' ? i <= 6 : (i >= 13 && i <= 18);
+        const isInHome = color === 'white' ? (i >= 1 && i <= 6) : (i >= 13 && i <= 18);
         if (!isInHome && gameState.board[i][color] > 0) return false;
       }
       
-      const distanceToBearOff = color === 'white' ? from : (from - 12);
-      return distanceToBearOff <= totalDistance;
+      if (color === 'white') {
+        const dist = 7 - from;
+        if (dist === totalDistance) return true;
+        if (totalDistance > dist) {
+           for (let i = 1; i < from; i++) {
+             if (gameState.board[i].white > 0) return false;
+           }
+           return true;
+        }
+      } else {
+        const dist = 19 - from;
+        if (dist === totalDistance) return true;
+        if (totalDistance > dist) {
+           for (let i = 13; i < from; i++) {
+             if (gameState.board[i].black > 0) return false;
+           }
+           return true;
+        }
+      }
+      return false;
     }
 
     // Unit Verification Tests
@@ -1394,29 +1695,29 @@
       console.log("=== GAME LOGIC VERIFICATION ===");
       
       // Test 1: Initial setup
-      const test1 = gameState.board[24].white === 15 && gameState.board[12].black === 15;
+      const test1 = gameState.board[18].white === 15 && gameState.board[6].black === 15;
       console.log("Test 1 - Initial positions:", test1 ? "✅ PASS" : "❌ FAIL");
       
-      // Test 2: White movement (24 → 21 with die 3)
-      const dest2 = calculateDestination(24, 3, 'white');
-      const test2 = dest2 === 21;
-      console.log("Test 2 - White movement (24-3=21):", test2 ? "✅ PASS" : "❌ FAIL");
+      // Test 2: White movement (18 → 19 with die 1)
+      const dest2 = calculateDestination(18, 1, 'white');
+      const test2 = dest2 === 19;
+      console.log("Test 2 - White movement (18+1=19):", test2 ? "✅ PASS" : "❌ FAIL");
       
-      // Test 3: Black wrapping (12 → 24 with die 12)
-      const dest3 = calculateDestination(12, 12, 'black');
-      const test3 = dest3 === 24;
-      console.log("Test 3 - Black wrapping (12-12→24):", test3 ? "✅ PASS" : "❌ FAIL");
+      // Test 3: Black movement (6 → 7 with die 1)
+      const dest3 = calculateDestination(6, 1, 'black');
+      const test3 = dest3 === 7;
+      console.log("Test 3 - Black movement (6+1=7):", test3 ? "✅ PASS" : "❌ FAIL");
       
-      // Test 4: Black wrapping (3 → 23 with die 4)
-      const dest4 = calculateDestination(3, 4, 'black');
-      const test4 = dest4 === 23;
-      console.log("Test 4 - Black wrapping (3-4→23):", test4 ? "✅ PASS" : "❌ FAIL");
+      // Test 4: White wrapping (24 → 1 with die 1)
+      const dest4 = calculateDestination(24, 1, 'white');
+      const test4 = dest4 === 1;
+      console.log("Test 4 - White wrapping (24+1→1):", test4 ? "✅ PASS" : "❌ FAIL");
       
       // Test 5: Blocking (1+ checker blocks)
-      gameState.board[20] = { white: 0, black: 1 };
-      const test5 = !isValidMove(24, 20, 4);
+      gameState.board[10] = { white: 0, black: 1 };
+      const test5 = !isValidMove(6, 10, 4);
       console.log("Test 5 - Blocking (1 checker blocks):", test5 ? "✅ PASS" : "❌ FAIL");
-      gameState.board[20] = { white: 0, black: 0 }; // Reset
+      gameState.board[10] = { white: 0, black: 0 }; // Reset
       
       // Test 6: Doubles give 4 moves
       gameState.dice = [4, 4, 4, 4];
@@ -1725,7 +2026,7 @@
         
         gameState.diceUsed[dieIdx] = true;
         
-        const isHead = (color === 'white' && from === 24) || (color === 'black' && from === 12);
+        const isHead = (color === 'white' && from === 18) || (color === 'black' && from === 6);
         if (isHead) gameState.headMoved = true;
         
         gameState.selectedChecker = null;
@@ -1751,7 +2052,7 @@
         gameState.diceUsed[firstDieIdx] = true;
         AudioManager.play('checkerMove');
         
-        const isHead = (color === 'white' && from === 24) || (color === 'black' && from === 12);
+        const isHead = (color === 'white' && from === 18) || (color === 'black' && from === 6);
         if (isHead) gameState.headMoved = true;
         
         renderAllCheckers();
@@ -1839,8 +2140,8 @@
       matchState.gameHistory = [];
       
       gameState.board = Array(25).fill(null).map(() => ({ white: 0, black: 0 }));
-      gameState.board[24] = { white: 15, black: 0 };
-      gameState.board[12] = { white: 0, black: 15 };
+      gameState.board[18] = { white: 15, black: 0 };
+      gameState.board[6] = { white: 0, black: 15 };
       gameState.currentPlayer = 'white';
       gameState.whiteBearOff = 0;
       gameState.blackBearOff = 0;
@@ -1948,9 +2249,9 @@
                             }
                           }
                           if (allHome) {
-                            const distanceFrom13 = intermediate - 12;
-                            if (distanceFrom13 === secondDie.value || 
-                                (distanceFrom13 < secondDie.value && !hasBlackCheckersAbove(intermediate, from))) {
+                            const dist = 19 - intermediate;
+                            if (dist === secondDie.value || 
+                                (secondDie.value > dist && !hasBlackCheckersFurther(intermediate, from))) {
                               isValidSecond = true;
                             }
                           }
@@ -1975,9 +2276,10 @@
               }
             }
             
-            // Helper: check if black has checkers above given point (for bear-off)
-            function hasBlackCheckersAbove(point, exclude) {
-              for (let pt = point + 1; pt <= 18; pt++) {
+            // Helper: check if black has checkers further from exit than given point
+            function hasBlackCheckersFurther(point, exclude) {
+              // Furthest is 13, closest to exit is 18
+              for (let pt = 13; pt < point; pt++) {
                 if (gameState.board[pt].black > 0 && pt !== exclude) return true;
               }
               return false;
@@ -1989,40 +2291,19 @@
             let chosenMove = null;
             
             if (gameState.isFirstTurn && gameState.isDoubles) {
-              // First turn doubles: Try to find move that uses multiple dice on same checker
-              // But if we've already moved 2-3 times and can't continue, switch checkers
-              
               const usedDiceCount = gameState.diceUsed.filter(used => used).length;
               
               if (usedDiceCount > 0 && usedDiceCount < 4) {
-                // We've made some moves but not all 4
-                // Check if current checker (the one we've been moving) can continue
-                // If not, we MUST use a different checker
-                
-                // Try to find moves from points that haven't been moved from yet
-                const movesByChecker = {};
-                moves.forEach(m => {
-                  if (!movesByChecker[m.from]) movesByChecker[m.from] = [];
-                  movesByChecker[m.from].push(m);
-                });
-                
-                // Prioritize moves from different checkers to spread moves across 2 checkers
-                const checkerPoints = Object.keys(movesByChecker).map(Number);
-                if (checkerPoints.length > 0) {
-                  // Pick first available checker
-                  const fromPoint = checkerPoints[0];
-                  chosenMove = movesByChecker[fromPoint][0];
-                }
-              } else {
-                // Normal selection
-                if (sequentialMoves.length > 0) {
-                  chosenMove = sequentialMoves[0];
-                } else if (moves.length > 0) {
-                  chosenMove = moves[0];
+                // If current checker is likely blocked, try to find moves from head (6 for Black)
+                const headPoint = color === 'white' ? 18 : 6;
+                const headMoves = moves.filter(m => m.from === headPoint);
+                if (headMoves.length > 0) {
+                  chosenMove = headMoves[0];
                 }
               }
-            } else {
-              // Normal game: Prioritize sequential moves (uses more dice = better)
+            }
+            
+            if (!chosenMove) {
               if (sequentialMoves.length > 0) {
                 chosenMove = sequentialMoves[0];
               } else if (moves.length > 0) {
