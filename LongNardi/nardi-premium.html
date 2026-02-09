@@ -29,10 +29,214 @@
       justify-content: center;
       align-items: center;
     }
+
+    /* === TASK 6: HUD OVERLAY STYLES === */
+    #hud-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    #hud-overlay > * {
+      pointer-events: auto;
+    }
+
+    .hud-top {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(10px);
+      border-radius: 12px;
+      padding: 15px 30px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+      text-align: center;
+    }
+
+    #match-score {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 1.3em;
+      font-weight: bold;
+      color: #fff;
+      text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    #streak-indicator {
+      font-size: 0.9em;
+      color: #d4af37;
+      margin-top: 5px;
+    }
+
+    #status-message {
+      position: absolute;
+      top: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(10px);
+      padding: 10px 25px;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 1.1em;
+      font-family: 'Inter', sans-serif;
+      text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.5);
+    }
+
+    .controls {
+      position: absolute;
+      bottom: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 15px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #d4af37 0%, #b8941e 100%);
+      color: #000;
+      border: none;
+      padding: 12px 25px;
+      border-radius: 8px;
+      font-size: 1em;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.2);
+      color: #fff;
+      border: none;
+      padding: 12px 25px;
+      border-radius: 8px;
+      font-size: 1em;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .bear-off-panel {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(10px);
+      padding: 15px;
+      border-radius: 10px;
+      color: #fff;
+      min-width: 100px;
+      text-align: center;
+    }
+
+    .bear-off-panel.left { left: 20px; }
+    .bear-off-panel.right { right: 20px; }
+
+    .bear-off-panel h4 {
+      font-family: 'Playfair Display', serif;
+      color: #d4af37;
+      margin-bottom: 10px;
+      font-size: 1.1em;
+    }
+
+    .bear-off-panel .count {
+      font-size: 1.5em;
+      font-weight: bold;
+    }
+
+    .variant-toggle {
+      position: absolute;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(10px);
+      padding: 10px 20px;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 0.9em;
+    }
+
+    .variant-toggle label {
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .variant-toggle input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
   <div id="game-container"></div>
+
+  <!-- HUD Overlay -->
+  <div id="hud-overlay">
+    <!-- Top Bar -->
+    <div class="hud-top">
+      <div id="match-score">Match (Game 1/3): White 0 - Black 0</div>
+      <div id="streak-indicator"></div>
+    </div>
+    
+    <!-- Status Message -->
+    <div id="status-message">White's Turn - Roll Dice</div>
+    
+    <!-- Controls -->
+    <div class="controls">
+      <button class="btn-primary" id="roll-btn" onclick="rollDice()">🎲 Roll Dice</button>
+      <button class="btn-secondary" id="end-turn-btn" onclick="endTurn()" disabled>✓ End Turn</button>
+      <button class="btn-secondary" onclick="resetMatch()">🔄 New Match</button>
+    </div>
+    
+    <!-- Custom Variant Toggle -->
+    <div class="variant-toggle">
+      <label>
+        <input type="checkbox" id="variant-checkbox" onchange="toggleCustomVariant()">
+        <span>🏠 Custom Variant: Skip intermediate points</span>
+      </label>
+    </div>
+    
+    <!-- Bear-Off Counters -->
+    <div class="bear-off-panel left">
+      <h4>⚪ White</h4>
+      <div class="count" id="white-bear-count">0 / 15</div>
+    </div>
+    <div class="bear-off-panel right">
+      <h4>⚫ Black</h4>
+      <div class="count" id="black-bear-count">0 / 15</div>
+    </div>
+  </div>
+
   <script>
     // Initialize PixiJS Application
     const app = new PIXI.Application({
@@ -1026,6 +1230,87 @@
         checkWin();
       });
     };
+
+    // === TASK 6: HUD UPDATE FUNCTIONS ===
+
+    function updateHUD() {
+      // Match score
+      document.getElementById('match-score').textContent = 
+        `Match (Game ${matchState.gameNumber}/3): White ${matchState.whiteScore} - Black ${matchState.blackScore}`;
+      
+      // Streak indicator
+      const streakEl = document.getElementById('streak-indicator');
+      if (matchState.whiteStreak > 0) {
+        streakEl.textContent = 'White streak: ' + '●'.repeat(matchState.whiteStreak) +
+          (matchState.whiteStreak === 2 ? ' (Mars opportunity!)' : '');
+      } else if (matchState.blackStreak > 0) {
+        streakEl.textContent = 'Black streak: ' + '●'.repeat(matchState.blackStreak) +
+          (matchState.blackStreak === 2 ? ' (Mars opportunity!)' : '');
+      } else {
+        streakEl.textContent = '';
+      }
+      
+      // Bear-off counters
+      document.getElementById('white-bear-count').textContent = `${gameState.whiteBearOff} / 15`;
+      document.getElementById('black-bear-count').textContent = `${gameState.blackBearOff} / 15`;
+    }
+
+    function showStatus(message) {
+      document.getElementById('status-message').textContent = message;
+    }
+
+    function endTurn() {
+      gameState.currentPlayer = gameState.currentPlayer === 'white' ? 'black' : 'white';
+      gameState.dice = [0, 0, 0, 0];
+      gameState.diceUsed = [false, false, false, false];
+      gameState.diceRolled = false;
+      gameState.isDoubles = false;
+      gameState.isFirstTurn = false;
+      
+      document.getElementById('end-turn-btn').disabled = true;
+      document.getElementById('roll-btn').disabled = false;
+      
+      showStatus(gameState.currentPlayer === 'white' ? "White's Turn - Roll Dice" : "Black's Turn (AI)");
+      
+      if (gameState.currentPlayer === 'black') {
+        setTimeout(aiTurn, 1000);
+      }
+    }
+
+    function resetMatch() {
+      matchState.whiteScore = 0;
+      matchState.blackScore = 0;
+      matchState.whiteStreak = 0;
+      matchState.blackStreak = 0;
+      matchState.gameNumber = 1;
+      matchState.gameHistory = [];
+      
+      gameState.board = Array(25).fill(null).map(() => ({ white: 0, black: 0 }));
+      gameState.board[24] = { white: 15, black: 0 };
+      gameState.board[12] = { white: 0, black: 15 };
+      gameState.currentPlayer = 'white';
+      gameState.whiteBearOff = 0;
+      gameState.blackBearOff = 0;
+      gameState.isFirstTurn = true;
+      gameState.gameOver = false;
+      gameState.diceRolled = false;
+      
+      renderAllCheckers();
+      updateHUD();
+      showStatus("White's Turn - Roll Dice");
+    }
+
+    function aiTurn() {
+      // Placeholder - will be enhanced
+      showStatus("AI thinking...");
+      setTimeout(() => {
+        endTurn();
+      }, 2000);
+    }
+
+    // Call updateHUD after rendering
+    renderAllCheckers();
+    updateHUD();
 
   </script>
 </body>
