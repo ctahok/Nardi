@@ -371,6 +371,243 @@
     renderAllCheckers();
     console.log('Checkers rendered successfully');
 
+    // === TASK 3: DICE AND SOUND SYSTEM ===
+
+    // Dice Graphics Function
+    function createDieSprite(value) {
+      const die = new PIXI.Graphics();
+      
+      // Rounded rectangle (ivory background)
+      die.beginFill(0xf5f5dc);
+      die.drawRoundedRect(0, 0, 50, 50, 8);
+      die.endFill();
+      
+      // Border (subtle depth)
+      die.lineStyle(2, 0x000000, 0.3);
+      die.drawRoundedRect(0, 0, 50, 50, 8);
+      
+      // 3D bevel effect
+      die.lineStyle(1, 0xffffff, 0.4);
+      die.moveTo(8, 2);
+      die.lineTo(42, 2);
+      die.moveTo(2, 8);
+      die.lineTo(2, 42);
+      
+      die.lineStyle(1, 0x000000, 0.2);
+      die.moveTo(48, 8);
+      die.lineTo(48, 48);
+      die.moveTo(8, 48);
+      die.lineTo(48, 48);
+      
+      // Draw pips (black dots) based on value
+      const pipPositions = {
+        1: [[25, 25]],
+        2: [[15, 15], [35, 35]],
+        3: [[15, 15], [25, 25], [35, 35]],
+        4: [[15, 15], [35, 15], [15, 35], [35, 35]],
+        5: [[15, 15], [35, 15], [25, 25], [15, 35], [35, 35]],
+        6: [[15, 15], [35, 15], [15, 25], [35, 25], [15, 35], [35, 35]]
+      };
+      
+      die.lineStyle(0);
+      die.beginFill(0x000000);
+      pipPositions[value].forEach(([x, y]) => {
+        die.drawCircle(x, y, 4);
+      });
+      die.endFill();
+      
+      return die;
+    }
+
+    // Dice Animation Function
+    const diceContainer = new PIXI.Container();
+    diceContainer.x = 640;
+    diceContainer.y = 400;
+    app.stage.addChild(diceContainer);
+
+    function rollDiceAnimation(finalDie1, finalDie2, callback) {
+      diceContainer.removeChildren();
+      
+      let die1 = createDieSprite(1);
+      let die2 = createDieSprite(1);
+      
+      die1.x = -60;
+      die1.y = -100;
+      die2.x = 20;
+      die2.y = -100;
+      
+      diceContainer.addChild(die1, die2);
+      
+      let elapsed = 0;
+      const duration = 1000; // 1 second
+      let lastPipChange = 0;
+      
+      const tumbleTicker = (delta) => {
+        elapsed += app.ticker.elapsedMS;
+        
+        // Tumble rotation
+        die1.rotation += 0.2 * delta;
+        die2.rotation += 0.25 * delta;
+        
+        // Drop with gravity
+        const t = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - t, 3); // Ease-out cubic
+        
+        die1.y = -100 + eased * 100;
+        die2.y = -100 + eased * 100;
+        
+        // Bounce effect at end
+        if (t > 0.7) {
+          const bounceT = (t - 0.7) / 0.3;
+          const bounce = Math.abs(Math.sin(bounceT * Math.PI * 3)) * 10 * (1 - bounceT);
+          die1.y -= bounce;
+          die2.y -= bounce;
+        }
+        
+        // Change pips randomly every 50ms
+        if (elapsed - lastPipChange > 50 && t < 0.9) {
+          lastPipChange = elapsed;
+          const oldDie1X = die1.x;
+          const oldDie1Y = die1.y;
+          const oldDie1Rot = die1.rotation;
+          const oldDie2X = die2.x;
+          const oldDie2Y = die2.y;
+          const oldDie2Rot = die2.rotation;
+          
+          diceContainer.removeChild(die1, die2);
+          die1.destroy();
+          die2.destroy();
+          
+          die1 = createDieSprite(Math.floor(Math.random() * 6) + 1);
+          die2 = createDieSprite(Math.floor(Math.random() * 6) + 1);
+          die1.x = oldDie1X;
+          die1.y = oldDie1Y;
+          die1.rotation = oldDie1Rot;
+          die2.x = oldDie2X;
+          die2.y = oldDie2Y;
+          die2.rotation = oldDie2Rot;
+          diceContainer.addChild(die1, die2);
+        }
+        
+        // Settle
+        if (elapsed >= duration) {
+          app.ticker.remove(tumbleTicker);
+          
+          diceContainer.removeChildren();
+          const finalDie1Sprite = createDieSprite(finalDie1);
+          const finalDie2Sprite = createDieSprite(finalDie2);
+          finalDie1Sprite.x = -60;
+          finalDie1Sprite.y = 0;
+          finalDie2Sprite.x = 20;
+          finalDie2Sprite.y = 0;
+          diceContainer.addChild(finalDie1Sprite, finalDie2Sprite);
+          
+          callback();
+        }
+      };
+      
+      app.ticker.add(tumbleTicker);
+    }
+
+    // Sound System (Web Audio API Fallback)
+    const AudioManager = {
+      context: null,
+      sounds: {},
+      
+      init() {
+        this.context = new (window.AudioContext || window.webkitAudioContext)();
+        
+        // Initialize Howler sounds with fallback
+        const soundConfig = {
+          diceRoll: { src: ['assets/sounds/dice_roll.mp3'], volume: 0.5 },
+          checkerMove: { src: ['assets/sounds/checker_move.mp3'], volume: 0.4 },
+          checkerStack: { src: ['assets/sounds/checker_stack.mp3'], volume: 0.3 },
+          bearOff: { src: ['assets/sounds/bear_off.mp3'], volume: 0.5 },
+          win: { src: ['assets/sounds/win.mp3'], volume: 0.6 },
+          lose: { src: ['assets/sounds/lose.mp3'], volume: 0.5 },
+          doubles: { src: ['assets/sounds/doubles.mp3'], volume: 0.7 }
+        };
+        
+        Object.keys(soundConfig).forEach(key => {
+          const config = soundConfig[key];
+          this.sounds[key] = new Howl({
+            ...config,
+            onloaderror: () => {
+              console.log(`Sound file ${key} not found, using fallback tone`);
+              this.sounds[key] = this.generateFallbackSound(key);
+            }
+          });
+        });
+      },
+      
+      play(soundName) {
+        if (this.sounds[soundName]) {
+          this.sounds[soundName].play();
+        }
+      },
+      
+      generateFallbackSound(type) {
+        // Generate simple tones using Web Audio API
+        const ctx = this.context;
+        return {
+          play: () => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            
+            if (type === 'diceRoll') {
+              // White noise burst
+              const buffer = ctx.createBuffer(1, ctx.sampleRate * 0.3, ctx.sampleRate);
+              const data = buffer.getChannelData(0);
+              for (let i = 0; i < buffer.length; i++) {
+                data[i] = Math.random() * 2 - 1;
+              }
+              const noise = ctx.createBufferSource();
+              noise.buffer = buffer;
+              noise.connect(gain);
+              gain.gain.value = 0.1;
+              noise.start();
+              gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+            } else if (type === 'checkerMove') {
+              osc.frequency.value = 200;
+              osc.type = 'sine';
+              gain.gain.value = 0.2;
+              osc.start();
+              osc.stop(ctx.currentTime + 0.05);
+            } else if (type === 'doubles') {
+              osc.frequency.value = 440;
+              osc.type = 'sine';
+              gain.gain.value = 0.3;
+              osc.start();
+              osc.stop(ctx.currentTime + 0.15);
+            } else {
+              osc.frequency.value = 300;
+              osc.type = 'sine';
+              gain.gain.value = 0.2;
+              osc.start();
+              osc.stop(ctx.currentTime + 0.1);
+            }
+          }
+        };
+      }
+    };
+
+    // Initialize audio
+    AudioManager.init();
+
+    // Note in code
+    console.log('SOUND SYSTEM: Using Web Audio API fallback. Add MP3 files to assets/sounds/ to override.');
+
+    // Test Dice Roll
+    setTimeout(() => {
+      AudioManager.play('diceRoll');
+      rollDiceAnimation(4, 6, () => {
+        console.log('Dice settled: 4 and 6');
+      });
+    }, 2000);
+
   </script>
 </body>
 </html>
