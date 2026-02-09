@@ -884,12 +884,27 @@
           if (!isHome && gameState.board[i][color] > 0) return false;
         }
         
-        if (from === dieValue) return true;
-        if (from < dieValue) {
-          for (let i = from + 1; i <= 6; i++) {
-            if (gameState.board[i][color] > 0) return false;
+        // Exact die match allows bear-off
+        if (color === 'white') {
+          if (from === dieValue) return true;
+          // White: Can bear off from lower point if no higher checkers
+          if (from < dieValue) {
+            for (let i = from + 1; i <= 6; i++) {
+              if (gameState.board[i][color] > 0) return false;
+            }
+            return true;
           }
-          return true;
+        } else {
+          // Black: Home is 13-18, distance from point 13 is (from - 12)
+          const distanceFrom13 = from - 12; // 13→1, 14→2, ..., 18→6
+          if (distanceFrom13 === dieValue) return true;
+          // Can bear off from lower point (closer to 13) if no higher checkers (toward 18)
+          if (distanceFrom13 < dieValue) {
+            for (let i = from + 1; i <= 18; i++) {
+              if (gameState.board[i][color] > 0) return false;
+            }
+            return true;
+          }
         }
         return false;
       }
@@ -1266,8 +1281,8 @@
         renderAllCheckers();
         checkWin();
         
-        // Check if all dice used - auto end turn
-        if (!gameState.gameOver) {
+        // Check if all dice used - auto end turn (WHITE ONLY, Black AI handles its own)
+        if (!gameState.gameOver && gameState.currentPlayer === 'white') {
           const allDiceUsed = gameState.diceUsed.every((used, idx) => used || gameState.dice[idx] === 0);
           if (allDiceUsed) {
             setTimeout(() => {
