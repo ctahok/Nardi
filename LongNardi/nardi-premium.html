@@ -1751,12 +1751,51 @@
               return false;
             }
             
-            // 3. Prioritize sequential moves (uses more dice = better)
+            // 3. Special handling for first turn doubles
+            // RULE: On first turn doubles, if one checker can't use all 4 moves,
+            // must move a second checker to use remaining moves
             let chosenMove = null;
-            if (sequentialMoves.length > 0) {
-              chosenMove = sequentialMoves[0];
-            } else if (moves.length > 0) {
-              chosenMove = moves[0];
+            
+            if (gameState.isFirstTurn && gameState.isDoubles) {
+              // First turn doubles: Try to find move that uses multiple dice on same checker
+              // But if we've already moved 2-3 times and can't continue, switch checkers
+              
+              const usedDiceCount = gameState.diceUsed.filter(used => used).length;
+              
+              if (usedDiceCount > 0 && usedDiceCount < 4) {
+                // We've made some moves but not all 4
+                // Check if current checker (the one we've been moving) can continue
+                // If not, we MUST use a different checker
+                
+                // Try to find moves from points that haven't been moved from yet
+                const movesByChecker = {};
+                moves.forEach(m => {
+                  if (!movesByChecker[m.from]) movesByChecker[m.from] = [];
+                  movesByChecker[m.from].push(m);
+                });
+                
+                // Prioritize moves from different checkers to spread moves across 2 checkers
+                const checkerPoints = Object.keys(movesByChecker).map(Number);
+                if (checkerPoints.length > 0) {
+                  // Pick first available checker
+                  const fromPoint = checkerPoints[0];
+                  chosenMove = movesByChecker[fromPoint][0];
+                }
+              } else {
+                // Normal selection
+                if (sequentialMoves.length > 0) {
+                  chosenMove = sequentialMoves[0];
+                } else if (moves.length > 0) {
+                  chosenMove = moves[0];
+                }
+              }
+            } else {
+              // Normal game: Prioritize sequential moves (uses more dice = better)
+              if (sequentialMoves.length > 0) {
+                chosenMove = sequentialMoves[0];
+              } else if (moves.length > 0) {
+                chosenMove = moves[0];
+              }
             }
             
             if (chosenMove) {
@@ -1775,7 +1814,9 @@
                 setTimeout(makeAIMove, 1500);
               } else if (!gameState.gameOver) {
                 if (!allDiceUsed) {
-                  console.log('Black AI blocked - no more valid moves');
+                  console.log(`Black AI blocked - ${gameState.diceUsed.filter(u=>u).length}/4 dice used`);
+                  console.log('Remaining dice:', gameState.dice.filter((d,i) => !gameState.diceUsed[i]));
+                  console.log('isFirstTurn:', gameState.isFirstTurn);
                 }
                 setTimeout(endTurn, 1000);
               }
