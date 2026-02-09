@@ -27,12 +27,13 @@ Based on comprehensive research, this roadmap delivers a production-ready Long N
 ## Phase Overview
 
 | Phase | Name | Duration | Key Deliverable | Dependencies |
-|-------|------|----------|-----------------|--------------|
+|-------|------|----------|-----------------|--------------| 
 | 00 | Research & Discovery | 3-5 days | Research artifacts | None ✅ |
-| 01 | Foundation | 1 week | Core game logic | Phase 00 |
+| 01 | Foundation | 1 week | Core game logic | Phase 00 ✅ |
 | 02 | Multiplayer | 2 weeks | Online matchmaking | Phase 01 |
 | 03 | Polish | 2 weeks | Cultural theming | Phase 02 |
 | 04 | Launch Prep | 1 week | Store submission | Phase 03 |
+| 05 | Premium Web | 3-4 days | PixiJS HTML5 game | Phase 01 |
 
 ---
 
@@ -444,6 +445,52 @@ Add Azerbaijani cultural theming, accessibility features, and UI polish.
 - [ ] Accessibility features work
 - [ ] Performance targets met
 - [ ] UI is polished and responsive
+
+---
+
+## Phase 05: Premium Web Interface 🎨
+
+**Status:** PLANNED  
+**Duration:** 3-4 days  
+**Wave:** 1  
+**Output:** High-end HTML5 game with PixiJS
+
+### Objective
+Create a premium, visually stunning web version of Long Nardi using PixiJS (WebGL) with Azerbaijani cultural aesthetics to replace the basic CSS demo.
+
+### Deliverables
+
+**Plans:** 1 plan
+
+Plans:
+- [ ] 05-01-PLAN.md — Premium PixiJS web interface with sound and animations
+
+#### Features
+- **PixiJS WebGL Rendering:** Hardware-accelerated 2D graphics
+- **Luxury Wood Board:** Walnut/mahogany textures with Sheki Palace geometric patterns
+- **3D Glossy Checkers:** Realistic gradients, highlights, shadows
+- **Physics Dice Animation:** Tumble, drop, bounce, settle
+- **Sound System:** 7 SFX (dice roll, checker move, win/lose with Azerbaijani tar flourish)
+- **Smooth Animations:** Checker movement arcs, valid move highlights, victory confetti
+- **Glassmorphism UI:** Elegant HUD with backdrop blur
+- **Responsive Design:** Scales 1280x800 to 1920x1080
+
+### Technical Stack
+- **Graphics:** PixiJS v7.x (WebGL)
+- **Audio:** Howler.js v2.2.3
+- **Game Logic:** Ported from demo-final.html
+- **Fonts:** Playfair Display (headings), Inter (body)
+
+### Phase 05 Verification
+**Success Criteria:**
+- [ ] Premium board renders with wood textures and patterns
+- [ ] 3D glossy checkers with realistic appearance
+- [ ] Dice tumble animation with physics
+- [ ] All 7 sounds play (or graceful fallback)
+- [ ] Complete game playable with AI
+- [ ] Custom variant toggle works
+- [ ] 60 FPS performance
+- [ ] Responsive scaling
 
 ---
 
