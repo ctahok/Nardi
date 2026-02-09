@@ -195,6 +195,59 @@
       height: 18px;
       cursor: pointer;
     }
+
+    /* Victory Modal */
+    .modal {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.8);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+
+    .modal.hidden {
+      display: none;
+    }
+
+    .modal-content {
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(20px);
+      border-radius: 20px;
+      padding: 40px;
+      text-align: center;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+      border: 2px solid rgba(212, 175, 55, 0.5);
+    }
+
+    .modal-content h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 2.5em;
+      color: #d4af37;
+      margin-bottom: 20px;
+      text-shadow: 2px 2px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .points-display {
+      font-size: 3em;
+      font-weight: bold;
+      color: #fff;
+      margin: 20px 0;
+    }
+
+    .count-up {
+      color: #d4af37;
+    }
+
+    .modal-content p {
+      font-size: 1.2em;
+      color: #fff;
+      margin: 15px 0 30px 0;
+    }
   </style>
 </head>
 <body>
@@ -234,6 +287,18 @@
     <div class="bear-off-panel right">
       <h4>⚫ Black</h4>
       <div class="count" id="black-bear-count">0 / 15</div>
+    </div>
+
+    <!-- Victory Modal -->
+    <div id="victory-modal" class="modal hidden">
+      <div class="modal-content">
+        <h2 id="victory-title">White Wins!</h2>
+        <div class="points-display">
+          <span>+</span><span id="points-earned" class="count-up">0</span><span> points</span>
+        </div>
+        <p id="victory-message"></p>
+        <button class="btn-primary" onclick="closeVictoryModal()">Continue</button>
+      </div>
     </div>
   </div>
 
@@ -1311,6 +1376,170 @@
     // Call updateHUD after rendering
     renderAllCheckers();
     updateHUD();
+
+    // === TASK 7: VICTORY CONFETTI AND CUSTOM VARIANT VISUAL FEEDBACK ===
+
+    // Victory Confetti Animation
+    function spawnConfetti() {
+      const confettiPieces = [];
+      
+      for (let i = 0; i < 1000; i++) {
+        const piece = new PIXI.Graphics();
+        
+        // Azerbaijani flag colors: red, green, white
+        const colors = [0xFF0000, 0x00FF00, 0xFFFFFF];
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        
+        piece.beginFill(color);
+        piece.drawRect(0, 0, Math.random() * 4 + 4, Math.random() * 5 + 10);
+        piece.endFill();
+        
+        piece.x = Math.random() * 1280;
+        piece.y = -20;
+        piece.vx = (Math.random() - 0.5) * 4;
+        piece.vy = Math.random() * 5 + 3;
+        piece.vr = (Math.random() - 0.5) * 0.2;
+        piece.alpha = 1.0;
+        
+        confettiPieces.push(piece);
+        app.stage.addChild(piece);
+      }
+      
+      const confettiTicker = () => {
+        confettiPieces.forEach((piece, idx) => {
+          piece.x += piece.vx;
+          piece.y += piece.vy;
+          piece.rotation += piece.vr;
+          piece.vy += 0.2; // Gravity
+          
+          // Fade out after passing 70% of screen height
+          if (piece.y > 800 * 0.7) {
+            piece.alpha -= 0.02;
+          }
+          
+          // Remove when invisible or off-screen
+          if (piece.alpha <= 0 || piece.y > 850) {
+            app.stage.removeChild(piece);
+            confettiPieces.splice(idx, 1);
+          }
+        });
+        
+        if (confettiPieces.length === 0) {
+          app.ticker.remove(confettiTicker);
+        }
+      };
+      
+      app.ticker.add(confettiTicker);
+    }
+
+    // Victory Modal Functions
+    function animatePointsCountUp(finalValue, duration = 1000) {
+      const el = document.getElementById('points-earned');
+      let start = 0;
+      let startTime = Date.now();
+      
+      const animate = () => {
+        const elapsed = Date.now() - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const current = Math.floor(start + (finalValue - start) * progress);
+        el.textContent = current;
+        
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        }
+      };
+      animate();
+    }
+
+    function showVictoryModal(winner, points) {
+      document.getElementById('victory-title').textContent = `${winner === 'white' ? 'White' : 'Black'} Wins!`;
+      document.getElementById('victory-message').textContent = 
+        matchState.gameNumber >= 3 ? 'Match Complete!' : `Game ${matchState.gameNumber} Complete`;
+      
+      document.getElementById('victory-modal').classList.remove('hidden');
+      animatePointsCountUp(points);
+    }
+
+    function closeVictoryModal() {
+      document.getElementById('victory-modal').classList.add('hidden');
+      
+      if (matchState.gameNumber >= 3) {
+        resetMatch();
+      } else {
+        matchState.gameNumber++;
+        startNextGame();
+      }
+    }
+
+    function startNextGame() {
+      gameState.board = Array(25).fill(null).map(() => ({ white: 0, black: 0 }));
+      gameState.board[24] = { white: 15, black: 0 };
+      gameState.board[12] = { white: 0, black: 15 };
+      gameState.currentPlayer = 'white';
+      gameState.whiteBearOff = 0;
+      gameState.blackBearOff = 0;
+      gameState.isFirstTurn = true;
+      gameState.gameOver = false;
+      gameState.diceRolled = false;
+      
+      renderAllCheckers();
+      updateHUD();
+      showStatus("White's Turn - Roll Dice");
+    }
+
+    // Update endGame function
+    endGame = function(winner) {
+      gameState.gameOver = true;
+      
+      const points = winner === 'white' ? (matchState.whiteStreak + 1) : (matchState.blackStreak + 1);
+      
+      if (winner === 'white') {
+        matchState.whiteStreak++;
+        matchState.blackStreak = 0;
+        matchState.whiteScore += points;
+      } else {
+        matchState.blackStreak++;
+        matchState.whiteStreak = 0;
+        matchState.blackScore += points;
+      }
+      
+      AudioManager.play(winner === 'white' ? 'win' : 'lose');
+      spawnConfetti();
+      
+      setTimeout(() => {
+        showVictoryModal(winner, points);
+      }, 1500);
+      
+      updateHUD();
+    };
+
+    // Custom Variant Visual Feedback
+    let variantBorder = null;
+
+    toggleCustomVariant = function() {
+      gameState.customVariant = !gameState.customVariant;
+      const checkbox = document.getElementById('variant-checkbox');
+      checkbox.checked = gameState.customVariant;
+      
+      if (gameState.customVariant) {
+        // Add golden glow border
+        if (!variantBorder) {
+          variantBorder = new PIXI.Graphics();
+          variantBorder.lineStyle(5, 0xd4af37, 1);
+          variantBorder.drawRoundedRect(90, 90, 1100, 620, 20);
+          boardContainer.addChild(variantBorder);
+        }
+        showStatus('🏠 Custom Variant ON: Can move total of both dice');
+      } else {
+        // Remove border
+        if (variantBorder) {
+          boardContainer.removeChild(variantBorder);
+          variantBorder.destroy();
+          variantBorder = null;
+        }
+        showStatus("Standard rules");
+      }
+    };
 
   </script>
 </body>
