@@ -170,31 +170,7 @@
       font-weight: bold;
     }
 
-    .variant-toggle {
-      position: absolute;
-      bottom: 100px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(255, 255, 255, 0.1);
-      backdrop-filter: blur(10px);
-      padding: 10px 20px;
-      border-radius: 8px;
-      color: #fff;
-      font-size: 0.9em;
-    }
 
-    .variant-toggle label {
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .variant-toggle input[type="checkbox"] {
-      width: 18px;
-      height: 18px;
-      cursor: pointer;
-    }
 
     /* Victory Modal */
     .modal {
@@ -271,14 +247,7 @@
       <button class="btn-secondary" onclick="resetMatch()">🔄 New Match</button>
     </div>
     
-    <!-- Custom Variant Toggle -->
-    <div class="variant-toggle">
-      <label>
-        <input type="checkbox" id="variant-checkbox" onchange="toggleCustomVariant()">
-        <span>🏠 Custom Variant: Skip intermediate points</span>
-      </label>
-    </div>
-    
+
     <!-- Bear-Off Counters -->
     <div class="bear-off-panel left">
       <h4>⚪ White</h4>
@@ -418,13 +387,14 @@
       pointsContainer.addChild(label);
     }
 
-    // Store Point Coordinates
+    // Store Point Coordinates - checkers stack at BASE (border side)
     const pointCoords = {};
     for (let i = 1; i <= 24; i++) {
       const isTop = i >= 13;
       const colIndex = isTop ? (i - 13) : (12 - i);
       const x = startX + colIndex * (pointWidth + 10) + pointWidth / 2;
-      const y = isTop ? topY + pointHeight - 20 : bottomY - pointHeight + 20;
+      // Y position at BASE (border) instead of pointed end
+      const y = isTop ? topY : bottomY;  // Border side, not pointed end
       pointCoords[i] = { x, y };
     }
 
@@ -506,7 +476,7 @@
       headMoved: false,
       isFirstTurn: true,
       gameOver: false,
-      customVariant: false
+      customVariant: true  // ON by default - can move total of both dice
     };
 
     const matchState = {
@@ -532,6 +502,7 @@
       for (let pointNum = 1; pointNum <= 24; pointNum++) {
         const { white, black } = gameState.board[pointNum];
         const { x, y } = pointCoords[pointNum];
+        const isTop = pointNum >= 13;
         
         // Render white checkers
         if (white > 0) {
@@ -539,7 +510,9 @@
           for (let i = 0; i < showCount; i++) {
             const checker = createCheckerSprite('white');
             checker.x = x;
-            checker.y = y - (i * 4); // Stack with -4px offset
+            // Top points: stack downward into board (positive Y)
+            // Bottom points: stack upward into board (negative Y)
+            checker.y = isTop ? y + (i * 30) : y - (i * 30);
             checker.pointNum = pointNum;
             
             // Click handler
@@ -564,7 +537,7 @@
             });
             badge.anchor.set(0.5);
             badge.x = x;
-            badge.y = y - (8 * 4) - 15;
+            badge.y = isTop ? y + (8 * 30) + 15 : y - (8 * 30) - 15;
             
             const badgeBg = new PIXI.Graphics();
             badgeBg.beginFill(0x000000, 0.7);
@@ -575,13 +548,15 @@
           }
         }
         
-        // Render black checkers (same logic)
+        // Render black checkers
         if (black > 0) {
           const showCount = Math.min(black, 8);
           for (let i = 0; i < showCount; i++) {
             const checker = createCheckerSprite('black');
             checker.x = x;
-            checker.y = y - (i * 4);
+            // Top points: stack downward into board (positive Y)
+            // Bottom points: stack upward into board (negative Y)
+            checker.y = isTop ? y + (i * 30) : y - (i * 30);
             checker.pointNum = pointNum;
             
             checker.on('pointerdown', () => selectChecker(pointNum, 'black'));
@@ -604,7 +579,7 @@
             });
             badge.anchor.set(0.5);
             badge.x = x;
-            badge.y = y - (8 * 4) - 15;
+            badge.y = isTop ? y + (8 * 30) + 15 : y - (8 * 30) - 15;
             
             const badgeBg = new PIXI.Graphics();
             badgeBg.beginFill(0x000000, 0.7);
@@ -1029,10 +1004,7 @@
     }
 
     // Custom Variant Functions
-    function toggleCustomVariant() {
-      gameState.customVariant = !gameState.customVariant;
-      console.log(`Custom variant: ${gameState.customVariant ? 'ON' : 'OFF'}`);
-    }
+    // Custom variant is always ON - removed toggle function
 
     function getTotalMoves() {
       if (!gameState.customVariant) return [];
@@ -1366,11 +1338,70 @@
     }
 
     function aiTurn() {
-      // Placeholder - will be enhanced
-      showStatus("AI thinking...");
-      setTimeout(() => {
-        endTurn();
-      }, 2000);
+      if (gameState.gameOver) return;
+      
+      const die1 = Math.floor(Math.random() * 6) + 1;
+      const die2 = Math.floor(Math.random() * 6) + 1;
+      
+      // Handle doubles for AI
+      if (die1 === die2) {
+        gameState.dice = [die1, die1, die1, die1];
+        gameState.diceUsed = [false, false, false, false];
+        gameState.isDoubles = true;
+        AudioManager.play('doubles');
+      } else {
+        gameState.dice = [die1, die2, 0, 0];
+        gameState.diceUsed = [false, false, true, true];
+        gameState.isDoubles = false;
+      }
+      
+      gameState.diceRolled = true;
+      gameState.headMoved = false;
+      
+      showStatus(`AI rolled ${die1}:${die2}${gameState.isDoubles ? ' DOUBLES!' : ''}`);
+      AudioManager.play('diceRoll');
+      
+      // Show dice animation
+      rollDiceAnimation(die1, die2, () => {
+        // After dice settle, start making moves
+        setTimeout(() => {
+          // AI: Make moves for all available dice
+          function makeAIMove() {
+            const moves = [];
+            const diceToCheck = gameState.isDoubles ? [0, 1, 2, 3] : [0, 1];
+            
+            for (let from = 1; from <= 24; from++) {
+              if (gameState.board[from].black > 0) {
+                diceToCheck.forEach(dieIdx => {
+                  if (gameState.diceUsed[dieIdx]) return;
+                  if (gameState.dice[dieIdx] === 0) return;
+                  const to = calculateDestination(from, gameState.dice[dieIdx], 'black');
+                  if (isValidMove(from, to, gameState.dice[dieIdx])) {
+                    moves.push({ from, to, dieIdx });
+                  }
+                });
+              }
+            }
+            
+            if (moves.length > 0) {
+              const move = moves[0];
+              makeMove(move.from, move.to, move.dieIdx);
+              
+              // Check if more moves available
+              const allDiceUsed = gameState.diceUsed.every((used, idx) => used || gameState.dice[idx] === 0);
+              if (!gameState.gameOver && !allDiceUsed) {
+                setTimeout(makeAIMove, 1500);
+              } else if (!gameState.gameOver) {
+                setTimeout(endTurn, 1000);
+              }
+            } else {
+              endTurn();
+            }
+          }
+          
+          makeAIMove();
+        }, 500);
+      });
     }
 
     // Call updateHUD after rendering
@@ -1513,33 +1544,8 @@
       updateHUD();
     };
 
-    // Custom Variant Visual Feedback
-    let variantBorder = null;
-
-    toggleCustomVariant = function() {
-      gameState.customVariant = !gameState.customVariant;
-      const checkbox = document.getElementById('variant-checkbox');
-      checkbox.checked = gameState.customVariant;
-      
-      if (gameState.customVariant) {
-        // Add golden glow border
-        if (!variantBorder) {
-          variantBorder = new PIXI.Graphics();
-          variantBorder.lineStyle(5, 0xd4af37, 1);
-          variantBorder.drawRoundedRect(90, 90, 1100, 620, 20);
-          boardContainer.addChild(variantBorder);
-        }
-        showStatus('🏠 Custom Variant ON: Can move total of both dice');
-      } else {
-        // Remove border
-        if (variantBorder) {
-          boardContainer.removeChild(variantBorder);
-          variantBorder.destroy();
-          variantBorder = null;
-        }
-        showStatus("Standard rules");
-      }
-    };
+    // Custom variant is always ON - no toggle needed
+    // Game automatically suggests total moves (e.g., 6 for dice 4:2)
 
   </script>
 </body>
