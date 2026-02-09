@@ -943,6 +943,11 @@
       AudioManager.play('diceRoll');
       rollDiceAnimation(die1, die2, () => {
         console.log(`Rolled: ${die1}:${die2}${gameState.isDoubles ? ' DOUBLES!' : ''}`);
+        
+        // Check if player has any valid moves after rolling
+        setTimeout(() => {
+          checkAndAutoEndTurn();
+        }, 300);
       });
     }
 
@@ -992,6 +997,67 @@
         endGame('white');
       } else if (gameState.blackBearOff >= 15) {
         endGame('black');
+      }
+    }
+
+    // Check if any valid moves available for current player
+    function hasValidMoves() {
+      const color = gameState.currentPlayer;
+      const diceToCheck = gameState.isDoubles ? [0, 1, 2, 3] : [0, 1];
+      
+      // Check individual dice moves
+      for (let from = 1; from <= 24; from++) {
+        if (gameState.board[from][color] > 0) {
+          for (let dieIdx of diceToCheck) {
+            if (gameState.diceUsed[dieIdx]) continue;
+            if (gameState.dice[dieIdx] === 0) continue;
+            
+            const to = calculateDestination(from, gameState.dice[dieIdx], color);
+            if (isValidMove(from, to, gameState.dice[dieIdx])) {
+              return true;
+            }
+          }
+        }
+      }
+      
+      // Check custom variant total moves (if both dice unused)
+      if (gameState.customVariant && !gameState.diceUsed[0] && !gameState.diceUsed[1]) {
+        const totalDistance = gameState.dice[0] + gameState.dice[1];
+        for (let from = 1; from <= 24; from++) {
+          if (gameState.board[from][color] > 0) {
+            const to = calculateDestination(from, totalDistance, color);
+            if (isValidTotalMove(from, to, totalDistance)) {
+              return true;
+            }
+          }
+        }
+      }
+      
+      return false;
+    }
+
+    // Check if blocked and auto-end turn
+    function checkAndAutoEndTurn() {
+      if (gameState.gameOver) return;
+      
+      // Check if all dice used
+      const allDiceUsed = gameState.diceUsed.every((used, idx) => used || gameState.dice[idx] === 0);
+      
+      // Check if no valid moves available
+      const noMovesAvailable = !hasValidMoves();
+      
+      if (allDiceUsed || noMovesAvailable) {
+        if (noMovesAvailable && !allDiceUsed) {
+          console.log(`${gameState.currentPlayer} has no valid moves - auto-ending turn`);
+          showStatus(`${gameState.currentPlayer === 'white' ? 'White' : 'Black'} blocked - no moves available`);
+        }
+        
+        if (gameState.currentPlayer === 'white') {
+          setTimeout(() => {
+            endTurn();
+          }, 500);
+        }
+        // Black AI handles its own turn ending
       }
     }
 
@@ -1281,15 +1347,8 @@
         renderAllCheckers();
         checkWin();
         
-        // Check if all dice used - auto end turn (WHITE ONLY, Black AI handles its own)
-        if (!gameState.gameOver && gameState.currentPlayer === 'white') {
-          const allDiceUsed = gameState.diceUsed.every((used, idx) => used || gameState.dice[idx] === 0);
-          if (allDiceUsed) {
-            setTimeout(() => {
-              endTurn();
-            }, 500);
-          }
-        }
+        // Check if all dice used or no moves available - auto end turn
+        checkAndAutoEndTurn();
       });
     };
 
@@ -1412,14 +1471,21 @@
               const move = moves[0];
               makeMove(move.from, move.to, move.dieIdx);
               
-              // Check if more moves available
+              // Check if more moves available (dice unused AND valid moves exist)
               const allDiceUsed = gameState.diceUsed.every((used, idx) => used || gameState.dice[idx] === 0);
-              if (!gameState.gameOver && !allDiceUsed) {
+              const hasMoreMoves = !allDiceUsed && hasValidMoves();
+              
+              if (!gameState.gameOver && hasMoreMoves) {
                 setTimeout(makeAIMove, 1500);
               } else if (!gameState.gameOver) {
+                if (!allDiceUsed) {
+                  console.log('Black AI blocked - no more valid moves');
+                }
                 setTimeout(endTurn, 1000);
               }
             } else {
+              // No moves available at all
+              console.log('Black AI has no valid moves - ending turn');
               endTurn();
             }
           }
