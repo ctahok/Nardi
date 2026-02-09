@@ -864,6 +864,17 @@
       const color = gameState.currentPlayer;
       if (gameState.board[from][color] <= 0) return false;
       
+      // CRITICAL: Once Black reaches home (13-18), can only move anticlockwise within home or bear off
+      if (color === 'black' && from >= 13 && from <= 18) {
+        // Black in home can:
+        // 1. Bear off (to <= 0)
+        // 2. Move anticlockwise within home (18→17→16→15→14→13, so to must be 13-18)
+        // CANNOT move out of home (to < 13 or to > 18)
+        if (to > 0 && (to < 13 || to > 18)) {
+          return false; // Can't escape home board
+        }
+      }
+      
       // Head rule
       const isHead = (color === 'white' && from === 24) || (color === 'black' && from === 12);
       if (isHead && gameState.headMoved) {
@@ -1110,6 +1121,13 @@
       const color = gameState.currentPlayer;
       if (gameState.board[from][color] <= 0) return false;
       
+      // CRITICAL: Once Black reaches home (13-18), can only move anticlockwise within home or bear off
+      if (color === 'black' && from >= 13 && from <= 18) {
+        if (to > 0 && (to < 13 || to > 18)) {
+          return false; // Can't escape home board
+        }
+      }
+      
       // Head rule
       const isHead = (color === 'white' && from === 24) || (color === 'black' && from === 12);
       if (isHead && gameState.headMoved) {
@@ -1239,6 +1257,11 @@
           if (!isValidMove(from, intermediate, firstDie.value)) continue;
           if (intermediate <= 0) continue; // Can't do sequential if first move bears off
           
+          // CRITICAL: Black in home cannot escape via intermediate point
+          if (color === 'black' && from >= 13 && from <= 18) {
+            if (intermediate < 13 || intermediate > 18) continue; // First move would escape home
+          }
+          
           const opponent = color === 'white' ? 'black' : 'white';
           const canLandOnIntermediate = gameState.board[intermediate][opponent] < 1;
           
@@ -1248,6 +1271,11 @@
           const final = calculateDestination(intermediate, secondDie.value, color);
           
           if (final < 0 || final > 24) continue;
+          
+          // CRITICAL: Second move from home also can't escape
+          if (color === 'black' && intermediate >= 13 && intermediate <= 18) {
+            if (final > 0 && (final < 13 || final > 18)) continue; // Second move would escape home
+          }
           
           let isValidSecondMove = false;
           
