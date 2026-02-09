@@ -1265,6 +1265,16 @@
         gameState.selectedChecker = null;
         renderAllCheckers();
         checkWin();
+        
+        // Check if all dice used - auto end turn
+        if (!gameState.gameOver) {
+          const allDiceUsed = gameState.diceUsed.every((used, idx) => used || gameState.dice[idx] === 0);
+          if (allDiceUsed) {
+            setTimeout(() => {
+              endTurn();
+            }, 500);
+          }
+        }
       });
     };
 
