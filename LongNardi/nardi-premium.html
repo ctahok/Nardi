@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Long Nardi - Premium Edition</title>
+  
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  
+  <!-- PixiJS v7.x -->
+  <script src="https://cdn.jsdelivr.net/npm/pixi.js@7/dist/pixi.min.js"></script>
+  
+  <!-- Howler.js for audio -->
+  <script src="https://cdn.jsdelivr.net/npm/howler@2.2.3/dist/howler.min.js"></script>
+  
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #1a0f0a;
+      overflow: hidden;
+    }
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+  <script>
+    // Initialize PixiJS Application
+    const app = new PIXI.Application({
+      width: 1280,
+      height: 800,
+      backgroundColor: 0x1a0f0a, // Dark mahogany
+      antialias: true,
+      resolution: window.devicePixelRatio || 1,
+      autoDensity: true
+    });
+
+    document.getElementById('game-container').appendChild(app.view);
+
+    // Responsive scaling
+    function resizeCanvas() {
+      const scaleX = window.innerWidth / 1280;
+      const scaleY = window.innerHeight / 800;
+      const scale = Math.min(scaleX, scaleY);
+      
+      app.view.style.transform = `scale(${scale})`;
+      app.view.style.transformOrigin = 'top left';
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Board Container
+    const boardContainer = new PIXI.Container();
+    app.stage.addChild(boardContainer);
+
+    // Walnut wood background
+    const boardBg = new PIXI.Graphics();
+    boardBg.beginFill(0x5c3d2e); // Walnut color
+    boardBg.drawRoundedRect(100, 100, 1080, 600, 15);
+    boardBg.endFill();
+
+    // Add subtle wood grain (thin lines)
+    for (let i = 0; i < 50; i++) {
+      boardBg.lineStyle(1, 0x4a2f20, 0.3);
+      boardBg.moveTo(100 + Math.random() * 1080, 100);
+      boardBg.lineTo(100 + Math.random() * 1080, 700);
+    }
+
+    // Gold border frame
+    boardBg.lineStyle(20, 0xd4af37, 1);
+    boardBg.drawRoundedRect(90, 90, 1100, 620, 20);
+
+    boardContainer.addChild(boardBg);
+
+    // Point Triangles
+    const pointWidth = 80;
+    const pointHeight = 250;
+    const pointsContainer = new PIXI.Container();
+    boardContainer.addChild(pointsContainer);
+
+    // Point positions
+    const topY = 120;
+    const bottomY = 680;
+    const startX = 130;
+
+    // Draw triangular points
+    for (let i = 1; i <= 24; i++) {
+      const point = new PIXI.Graphics();
+      
+      // Determine color (alternating)
+      const isLight = i % 2 === 1;
+      const color = isLight ? 0xd4a574 : 0x2d1810;
+      
+      // Top row (points 13-24) or bottom row (points 1-12)
+      const isTop = i >= 13;
+      const colIndex = isTop ? (i - 13) : (12 - i);
+      const x = startX + colIndex * (pointWidth + 10);
+      const y = isTop ? topY : bottomY;
+      
+      // Draw triangle
+      point.beginFill(color);
+      if (isTop) {
+        // Point down
+        point.moveTo(x, y);
+        point.lineTo(x + pointWidth / 2, y + pointHeight);
+        point.lineTo(x + pointWidth, y);
+      } else {
+        // Point up
+        point.moveTo(x, y);
+        point.lineTo(x + pointWidth / 2, y - pointHeight);
+        point.lineTo(x + pointWidth, y);
+      }
+      point.closePath();
+      point.endFill();
+      
+      // Add Sheki Palace geometric pattern (diamond) on alternating points
+      if (i % 4 === 0) {
+        point.lineStyle(2, 0xd4af37, 0.6);
+        const cx = x + pointWidth / 2;
+        const cy = isTop ? y + pointHeight / 2 : y - pointHeight / 2;
+        point.moveTo(cx, cy - 15);
+        point.lineTo(cx + 10, cy);
+        point.lineTo(cx, cy + 15);
+        point.lineTo(cx - 10, cy);
+        point.closePath();
+      }
+      
+      pointsContainer.addChild(point);
+      
+      // Point numbers
+      const label = new PIXI.Text(i.toString(), {
+        fontFamily: 'Georgia',
+        fontSize: 14,
+        fill: 0xf5f5dc,
+        fontWeight: 'bold'
+      });
+      label.anchor.set(0.5);
+      label.x = x + pointWidth / 2;
+      label.y = isTop ? topY - 15 : bottomY + 15;
+      pointsContainer.addChild(label);
+    }
+
+    // Store Point Coordinates
+    const pointCoords = {};
+    for (let i = 1; i <= 24; i++) {
+      const isTop = i >= 13;
+      const colIndex = isTop ? (i - 13) : (12 - i);
+      const x = startX + colIndex * (pointWidth + 10) + pointWidth / 2;
+      const y = isTop ? topY + pointHeight - 20 : bottomY - pointHeight + 20;
+      pointCoords[i] = { x, y };
+    }
+
+    console.log('Premium board initialized successfully');
+  </script>
+</body>
+</html>
