@@ -1198,7 +1198,9 @@
       clearValidMoves();
       
       const diceToCheck = gameState.isDoubles ? [0, 1, 2, 3] : [0, 1];
+      const destinations = new Map(); // Track unique destinations to avoid duplicates
       
+      // 1. Show individual die moves
       diceToCheck.forEach(dieIdx => {
         if (gameState.diceUsed[dieIdx]) return;
         const dieValue = gameState.dice[dieIdx];
@@ -1207,24 +1209,152 @@
         const to = calculateDestination(from, dieValue, color);
         
         if (isValidMove(from, to, dieValue)) {
-          if (to > 0) {
-            const { x, y } = pointCoords[to];
-            
-            // Green glowing circle
-            const indicator = new PIXI.Graphics();
+          const key = `${to}-single-${dieIdx}`;
+          if (!destinations.has(key)) {
+            destinations.set(key, { to, dieIdx, isSequential: false });
+          }
+        }
+      });
+      
+      // 2. Show sequential combination moves - ALL available dice pairs
+      const unusedDice = [];
+      diceToCheck.forEach(dieIdx => {
+        if (!gameState.diceUsed[dieIdx] && gameState.dice[dieIdx] > 0) {
+          unusedDice.push({ idx: dieIdx, value: gameState.dice[dieIdx] });
+        }
+      });
+      
+      // For each pair of unused dice, try sequential moves
+      for (let i = 0; i < unusedDice.length; i++) {
+        for (let j = 0; j < unusedDice.length; j++) {
+          if (i === j) continue; // Can't use same die twice
+          
+          const firstDie = unusedDice[i];
+          const secondDie = unusedDice[j];
+          
+          // Try: move firstDie, then secondDie from intermediate point
+          const intermediate = calculateDestination(from, firstDie.value, color);
+          
+          // Check if first move is valid
+          if (!isValidMove(from, intermediate, firstDie.value)) continue;
+          if (intermediate <= 0) continue; // Can't do sequential if first move bears off
+          
+          const opponent = color === 'white' ? 'black' : 'white';
+          const canLandOnIntermediate = gameState.board[intermediate][opponent] < 1;
+          
+          if (!canLandOnIntermediate) continue;
+          
+          // Now check second move from intermediate point
+          const final = calculateDestination(intermediate, secondDie.value, color);
+          
+          if (final < 0 || final > 24) continue;
+          
+          let isValidSecondMove = false;
+          
+          if (final === 0) {
+            // Bear-off from intermediate point
+            const isHome = color === 'white' ? intermediate <= 6 : (intermediate >= 13 && intermediate <= 18);
+            if (isHome) {
+              // Check all checkers home (except the one we're moving from 'from')
+              let allHome = true;
+              for (let pt = 1; pt <= 24; pt++) {
+                const isInHome = color === 'white' ? pt <= 6 : (pt >= 13 && pt <= 18);
+                if (!isInHome && gameState.board[pt][color] > 0) {
+                  if (pt !== from) { // Ignore source point
+                    allHome = false;
+                    break;
+                  }
+                }
+              }
+              
+              if (allHome) {
+                // Check exact distance or higher point logic
+                if (color === 'white') {
+                  const distanceFromIntermediate = intermediate;
+                  if (distanceFromIntermediate === secondDie.value) {
+                    isValidSecondMove = true;
+                  } else if (distanceFromIntermediate < secondDie.value) {
+                    // Can bear off if no higher checkers (except source)
+                    let hasHigher = false;
+                    for (let pt = intermediate + 1; pt <= 6; pt++) {
+                      if (gameState.board[pt][color] > 0 && pt !== from) {
+                        hasHigher = true;
+                        break;
+                      }
+                    }
+                    if (!hasHigher) isValidSecondMove = true;
+                  }
+                } else {
+                  // Black
+                  const distanceFrom13 = intermediate - 12;
+                  if (distanceFrom13 === secondDie.value) {
+                    isValidSecondMove = true;
+                  } else if (distanceFrom13 < secondDie.value) {
+                    let hasHigher = false;
+                    for (let pt = intermediate + 1; pt <= 18; pt++) {
+                      if (gameState.board[pt][color] > 0 && pt !== from) {
+                        hasHigher = true;
+                        break;
+                      }
+                    }
+                    if (!hasHigher) isValidSecondMove = true;
+                  }
+                }
+              }
+            }
+          } else {
+            // Regular move to final point
+            if (gameState.board[final][opponent] < 1) {
+              isValidSecondMove = true;
+            }
+          }
+          
+          if (isValidSecondMove) {
+            const key = `${final}-seq-${firstDie.idx}-${secondDie.idx}`;
+            if (!destinations.has(key)) {
+              destinations.set(key, { 
+                to: final, 
+                firstDieIdx: firstDie.idx, 
+                secondDieIdx: secondDie.idx,
+                isSequential: true, 
+                via: intermediate 
+              });
+            }
+          }
+        }
+      }
+      
+      // 3. Create visual indicators for all destinations
+      destinations.forEach((dest, key) => {
+        if (dest.to > 0) {
+          const { x, y } = pointCoords[dest.to];
+          
+          // Green glowing circle (brighter if sequential)
+          const indicator = new PIXI.Graphics();
+          if (dest.isSequential) {
+            indicator.lineStyle(4, 0x00FF00, 1); // Brighter green for sequential
+            indicator.beginFill(0x00FF00, 0.4);
+          } else {
             indicator.lineStyle(3, 0x4CAF50, 1);
             indicator.beginFill(0x4CAF50, 0.3);
-            indicator.drawCircle(0, 0, 30);
-            indicator.endFill();
-            indicator.x = x;
-            indicator.y = y;
-            indicator.interactive = true;
-            indicator.buttonMode = true;
-            indicator.on('pointerdown', () => makeMove(from, to, dieIdx));
-            
-            boardContainer.addChild(indicator);
-            validMoveIndicators.push(indicator);
           }
+          indicator.drawCircle(0, 0, 30);
+          indicator.endFill();
+          indicator.x = x;
+          indicator.y = y;
+          indicator.interactive = true;
+          indicator.buttonMode = true;
+          
+          if (dest.isSequential) {
+            // Sequential move: use both dice
+            indicator.on('pointerdown', () => makeSequentialMove(from, dest.via, dest.to, dest.firstDieIdx, dest.secondDieIdx));
+          } else {
+            // Single die move
+            indicator.on('pointerdown', () => makeMove(from, dest.to, dest.dieIdx));
+          }
+          
+          boardContainer.addChild(indicator);
+          validMoveIndicators.push(indicator);
         }
       });
       
@@ -1352,6 +1482,53 @@
       });
     };
 
+    // Sequential move: executes two dice in sequence (first -> intermediate -> final)
+    function makeSequentialMove(from, intermediate, final, firstDieIdx, secondDieIdx) {
+      const color = gameState.currentPlayer;
+      
+      clearValidMoves();
+      
+      // Animate first move: from -> intermediate
+      animateChecker(from, intermediate, color, () => {
+        // Execute first move
+        gameState.board[from][color]--;
+        gameState.board[intermediate][color]++;
+        gameState.diceUsed[firstDieIdx] = true;
+        AudioManager.play('checkerMove');
+        
+        const isHead = (color === 'white' && from === 24) || (color === 'black' && from === 12);
+        if (isHead) gameState.headMoved = true;
+        
+        renderAllCheckers();
+        
+        // After short pause, animate second move: intermediate -> final
+        setTimeout(() => {
+          animateChecker(intermediate, final, color, () => {
+            // Execute second move
+            gameState.board[intermediate][color]--;
+            
+            if (final === 0) {
+              if (color === 'white') gameState.whiteBearOff++;
+              else gameState.blackBearOff++;
+              AudioManager.play('bearOff');
+            } else {
+              gameState.board[final][color]++;
+              AudioManager.play('checkerMove');
+            }
+            
+            gameState.diceUsed[secondDieIdx] = true;
+            gameState.selectedChecker = null;
+            
+            renderAllCheckers();
+            checkWin();
+            
+            // Check if all dice used or no moves available - auto end turn
+            checkAndAutoEndTurn();
+          });
+        }, 400); // Pause between moves
+      });
+    }
+
     // === TASK 6: HUD UPDATE FUNCTIONS ===
 
     function updateHUD() {
@@ -1452,8 +1629,10 @@
           // AI: Make moves for all available dice
           function makeAIMove() {
             const moves = [];
+            const sequentialMoves = [];
             const diceToCheck = gameState.isDoubles ? [0, 1, 2, 3] : [0, 1];
             
+            // 1. Collect individual die moves
             for (let from = 1; from <= 24; from++) {
               if (gameState.board[from].black > 0) {
                 diceToCheck.forEach(dieIdx => {
@@ -1461,15 +1640,104 @@
                   if (gameState.dice[dieIdx] === 0) return;
                   const to = calculateDestination(from, gameState.dice[dieIdx], 'black');
                   if (isValidMove(from, to, gameState.dice[dieIdx])) {
-                    moves.push({ from, to, dieIdx });
+                    moves.push({ from, to, dieIdx, isSequential: false });
                   }
                 });
               }
             }
             
-            if (moves.length > 0) {
-              const move = moves[0];
-              makeMove(move.from, move.to, move.dieIdx);
+            // 2. Collect sequential moves (using two dice)
+            const unusedDice = [];
+            diceToCheck.forEach(dieIdx => {
+              if (!gameState.diceUsed[dieIdx] && gameState.dice[dieIdx] > 0) {
+                unusedDice.push({ idx: dieIdx, value: gameState.dice[dieIdx] });
+              }
+            });
+            
+            if (unusedDice.length >= 2) {
+              for (let from = 1; from <= 24; from++) {
+                if (gameState.board[from].black > 0) {
+                  for (let i = 0; i < unusedDice.length; i++) {
+                    for (let j = 0; j < unusedDice.length; j++) {
+                      if (i === j) continue;
+                      
+                      const firstDie = unusedDice[i];
+                      const secondDie = unusedDice[j];
+                      
+                      const intermediate = calculateDestination(from, firstDie.value, 'black');
+                      if (!isValidMove(from, intermediate, firstDie.value)) continue;
+                      if (intermediate <= 0) continue;
+                      
+                      const opponent = 'white';
+                      if (gameState.board[intermediate][opponent] >= 1) continue;
+                      
+                      const final = calculateDestination(intermediate, secondDie.value, 'black');
+                      if (final < 0 || final > 24) continue;
+                      
+                      let isValidSecond = false;
+                      if (final === 0) {
+                        const isHome = intermediate >= 13 && intermediate <= 18;
+                        if (isHome) {
+                          let allHome = true;
+                          for (let pt = 1; pt <= 24; pt++) {
+                            if (pt < 13 || pt > 18) {
+                              if (gameState.board[pt].black > 0 && pt !== from) {
+                                allHome = false;
+                                break;
+                              }
+                            }
+                          }
+                          if (allHome) {
+                            const distanceFrom13 = intermediate - 12;
+                            if (distanceFrom13 === secondDie.value || 
+                                (distanceFrom13 < secondDie.value && !hasBlackCheckersAbove(intermediate, from))) {
+                              isValidSecond = true;
+                            }
+                          }
+                        }
+                      } else if (gameState.board[final][opponent] < 1) {
+                        isValidSecond = true;
+                      }
+                      
+                      if (isValidSecond) {
+                        sequentialMoves.push({ 
+                          from, 
+                          intermediate, 
+                          to: final, 
+                          firstDieIdx: firstDie.idx, 
+                          secondDieIdx: secondDie.idx,
+                          isSequential: true 
+                        });
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            
+            // Helper: check if black has checkers above given point (for bear-off)
+            function hasBlackCheckersAbove(point, exclude) {
+              for (let pt = point + 1; pt <= 18; pt++) {
+                if (gameState.board[pt].black > 0 && pt !== exclude) return true;
+              }
+              return false;
+            }
+            
+            // 3. Prioritize sequential moves (uses more dice = better)
+            let chosenMove = null;
+            if (sequentialMoves.length > 0) {
+              chosenMove = sequentialMoves[0];
+            } else if (moves.length > 0) {
+              chosenMove = moves[0];
+            }
+            
+            if (chosenMove) {
+              if (chosenMove.isSequential) {
+                makeSequentialMove(chosenMove.from, chosenMove.intermediate, chosenMove.to, 
+                                   chosenMove.firstDieIdx, chosenMove.secondDieIdx);
+              } else {
+                makeMove(chosenMove.from, chosenMove.to, chosenMove.dieIdx);
+              }
               
               // Check if more moves available (dice unused AND valid moves exist)
               const allDiceUsed = gameState.diceUsed.every((used, idx) => used || gameState.dice[idx] === 0);
