@@ -867,6 +867,166 @@
       verifyGameLogic();
     }, 1000);
 
+    // === TASK 5: ANIMATIONS (HIGHLIGHTING AND MOVEMENT) ===
+
+    // Valid Move Highlighting
+    const validMoveIndicators = [];
+
+    function showValidMoves(from, color) {
+      clearValidMoves();
+      
+      const diceToCheck = gameState.isDoubles ? [0, 1, 2, 3] : [0, 1];
+      
+      diceToCheck.forEach(dieIdx => {
+        if (gameState.diceUsed[dieIdx]) return;
+        const dieValue = gameState.dice[dieIdx];
+        if (dieValue === 0) return;
+        
+        const to = calculateDestination(from, dieValue, color);
+        
+        if (isValidMove(from, to, dieValue)) {
+          if (to > 0) {
+            const { x, y } = pointCoords[to];
+            
+            // Green glowing circle
+            const indicator = new PIXI.Graphics();
+            indicator.lineStyle(3, 0x4CAF50, 1);
+            indicator.beginFill(0x4CAF50, 0.3);
+            indicator.drawCircle(0, 0, 30);
+            indicator.endFill();
+            indicator.x = x;
+            indicator.y = y;
+            indicator.interactive = true;
+            indicator.buttonMode = true;
+            indicator.on('pointerdown', () => makeMove(from, to, dieIdx));
+            
+            boardContainer.addChild(indicator);
+            validMoveIndicators.push(indicator);
+          }
+        }
+      });
+      
+      // Start pulse animation
+      startPulseAnimation();
+    }
+
+    function clearValidMoves() {
+      validMoveIndicators.forEach(indicator => {
+        boardContainer.removeChild(indicator);
+        indicator.destroy();
+      });
+      validMoveIndicators.length = 0;
+      stopPulseAnimation();
+    }
+
+    let pulseTicker = null;
+    let pulseTime = 0;
+
+    function startPulseAnimation() {
+      if (pulseTicker) return;
+      
+      pulseTime = 0;
+      pulseTicker = () => {
+        pulseTime += 0.05;
+        const scale = 0.9 + Math.sin(pulseTime) * 0.1; // 0.9 to 1.1
+        validMoveIndicators.forEach(indicator => {
+          indicator.scale.set(scale);
+        });
+      };
+      app.ticker.add(pulseTicker);
+    }
+
+    function stopPulseAnimation() {
+      if (pulseTicker) {
+        app.ticker.remove(pulseTicker);
+        pulseTicker = null;
+      }
+    }
+
+    // Update selectChecker to show valid moves
+    selectChecker = function(point, color) {
+      if (gameState.gameOver || gameState.currentPlayer !== color || !gameState.diceRolled) return;
+      
+      const allDiceUsed = gameState.diceUsed.every((used, idx) => used || gameState.dice[idx] === 0);
+      if (allDiceUsed) return;
+      
+      gameState.selectedChecker = point;
+      showValidMoves(point, color);
+    };
+
+    // Checker Movement Animation
+    function animateChecker(fromPoint, toPoint, color, callback) {
+      const { x: startX, y: startY } = pointCoords[fromPoint];
+      const endX = toPoint > 0 ? pointCoords[toPoint].x : (color === 'white' ? 50 : 1230);
+      const endY = toPoint > 0 ? pointCoords[toPoint].y : 400;
+      
+      // Create temporary checker sprite for animation
+      const checker = createCheckerSprite(color);
+      checker.x = startX;
+      checker.y = startY;
+      app.stage.addChild(checker);
+      
+      // Bezier curve control point (arc)
+      const ctrlX = (startX + endX) / 2;
+      const ctrlY = Math.min(startY, endY) - 50;
+      
+      let progress = 0;
+      const duration = 300;
+      
+      const animTicker = () => {
+        progress += app.ticker.elapsedMS;
+        const t = Math.min(progress / duration, 1);
+        const eased = 1 - Math.pow(1 - t, 3); // Ease-out cubic
+        
+        // Quadratic bezier curve
+        const x = Math.pow(1 - eased, 2) * startX + 2 * (1 - eased) * eased * ctrlX + Math.pow(eased, 2) * endX;
+        const y = Math.pow(1 - eased, 2) * startY + 2 * (1 - eased) * eased * ctrlY + Math.pow(eased, 2) * endY;
+        
+        checker.x = x;
+        checker.y = y;
+        checker.rotation = eased * 0.2; // Slight rotation
+        
+        if (t >= 1) {
+          app.ticker.remove(animTicker);
+          app.stage.removeChild(checker);
+          checker.destroy();
+          callback();
+        }
+      };
+      
+      app.ticker.add(animTicker);
+    }
+
+    // Update makeMove to use animation
+    makeMove = function(from, to, dieIdx) {
+      const color = gameState.currentPlayer;
+      
+      clearValidMoves();
+      
+      animateChecker(from, to, color, () => {
+        // Execute move after animation
+        gameState.board[from][color]--;
+        
+        if (to === 0) {
+          if (color === 'white') gameState.whiteBearOff++;
+          else gameState.blackBearOff++;
+          AudioManager.play('bearOff');
+        } else {
+          gameState.board[to][color]++;
+          AudioManager.play('checkerMove');
+        }
+        
+        gameState.diceUsed[dieIdx] = true;
+        
+        const isHead = (color === 'white' && from === 24) || (color === 'black' && from === 12);
+        if (isHead) gameState.headMoved = true;
+        
+        gameState.selectedChecker = null;
+        renderAllCheckers();
+        checkWin();
+      });
+    };
+
   </script>
 </body>
 </html>
