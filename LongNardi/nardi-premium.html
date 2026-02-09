@@ -1057,10 +1057,35 @@
       // Check if no valid moves available
       const noMovesAvailable = !hasValidMoves();
       
+      // Check if all checkers are home
+      const color = gameState.currentPlayer;
+      let allCheckersHome = true;
+      let homeCount = 0;
+      
+      for (let i = 1; i <= 24; i++) {
+        if (gameState.board[i][color] > 0) {
+          const isInHome = color === 'white' ? i <= 6 : (i >= 13 && i <= 18);
+          if (isInHome) {
+            homeCount += gameState.board[i][color];
+          } else {
+            allCheckersHome = false;
+          }
+        }
+      }
+      
+      const bearOffCount = color === 'white' ? gameState.whiteBearOff : gameState.blackBearOff;
+      const totalCheckers = homeCount + bearOffCount;
+      
+      if (allCheckersHome && homeCount > 0) {
+        showStatus(`${color === 'white' ? 'White' : 'Black'}'s checkers are all at home (${homeCount} in home, ${bearOffCount} borne off)`);
+      }
+      
       if (allDiceUsed || noMovesAvailable) {
         if (noMovesAvailable && !allDiceUsed) {
+          const unusedCount = gameState.diceUsed.filter((used, idx) => !used && gameState.dice[idx] > 0).length;
           console.log(`${gameState.currentPlayer} has no valid moves - auto-ending turn`);
-          showStatus(`${gameState.currentPlayer === 'white' ? 'White' : 'Black'} blocked - no moves available`);
+          console.log(`${unusedCount} dice unused:`, gameState.dice.filter((d,i) => !gameState.diceUsed[i] && d > 0));
+          showStatus(`No more moves left for ${color === 'white' ? 'White' : 'Black'} (${unusedCount} ${unusedCount === 1 ? 'die' : 'dice'} unused)`);
         }
         
         if (gameState.currentPlayer === 'white') {
@@ -1660,6 +1685,8 @@
             const sequentialMoves = [];
             const diceToCheck = gameState.isDoubles ? [0, 1, 2, 3] : [0, 1];
             
+            console.log('AI looking for moves. Dice:', gameState.dice, 'Used:', gameState.diceUsed);
+            
             // 1. Collect individual die moves
             for (let from = 1; from <= 24; from++) {
               if (gameState.board[from].black > 0) {
@@ -1669,10 +1696,13 @@
                   const to = calculateDestination(from, gameState.dice[dieIdx], 'black');
                   if (isValidMove(from, to, gameState.dice[dieIdx])) {
                     moves.push({ from, to, dieIdx, isSequential: false });
+                    console.log(`Found move: ${from}→${to} (die ${dieIdx}=${gameState.dice[dieIdx]})`);
                   }
                 });
               }
             }
+            
+            console.log(`Found ${moves.length} individual moves`);
             
             // 2. Collect sequential moves (using two dice)
             const unusedDice = [];
